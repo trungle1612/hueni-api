@@ -78,7 +78,8 @@ class V1::BookingSiteControllerTest < ActionDispatch::IntegrationTest
     get v1_booking_site_path(@place.slug, from: "2026-10-01", to: "2026-10-03")
     assert_equal [ 0, nil ], body["room_types"].first.values_at("left", "total")
     get v1_vacancy_path
-    assert_equal 1, body.dig("places", @place.slug, "left"), "the PMS still sees the room free"
+    assert_equal 0, body.dig("places", @place.slug, "left"), "Phòng trống counts the hold like the booking page (#311)"
+    assert_empty Booking.new(room: rooms(:garden), start_date: "2026-10-01", end_date: "2026-10-03").date_problems, "the PMS still sees the room free"
 
     request.decline(reason: "full", suggested_start_date: "2026-10-05", suggested_end_date: "2026-10-07")
     get v1_booking_site_status_path(token)
