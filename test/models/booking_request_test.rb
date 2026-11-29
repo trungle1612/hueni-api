@@ -38,7 +38,8 @@ class BookingRequestTest < ActiveSupport::TestCase
     @place.update!(site_mode: "auto")
     assert_equal [ Place::SITE_FULL ], ask(guest_name: "Anh Tú").errors[:base], "auto mode respects the hold too"
     assert_empty Booking.new(room: rooms(:garden), start_date: Date.current, end_date: Date.tomorrow).date_problems
-    assert_equal 1, Vacancy.on(Date.current).dig(@place.slug, :left)
+    assert_equal 1, Booking.where(room: @place.rooms).count, "nothing booked"
+    assert_equal 0, Vacancy.on(Date.current).dig(@place.slug, :left), "/v1/vacancy counts hue-ni's holds for an open site, like the booking page (#311)"
 
     assert ask(start_date: "2026-10-02", end_date: "2026-10-03", guest_name: "Anh Tú").persisted?, "the next night shares the room"
     travel 31.minutes
