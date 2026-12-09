@@ -68,7 +68,7 @@
 <%# OTA guests get their page from the OTA (#327). %>
 <% if b.manual? && operate %>
   <section class="px-4 pt-4" aria-label="Trang thông tin cho khách">
-    <%= render "portal_link", booking: b, new_link: true %>
+    <%= render "portal_link", booking: b, detail: true %>
   </section>
 <% end %>
 

@@ -89,6 +89,7 @@ Rails.application.routes.draw do
       post "doi-phong", action: :move, as: :move
       post "khai-bao", action: :declare, as: :declare
       post "link-moi", action: :new_link, as: :new_link
+      post "da-gui-link", action: :sent_link, as: :sent_link
     end
     post "dua-don/:id/xong", to: "transfers#done", as: :transfer_done
   end

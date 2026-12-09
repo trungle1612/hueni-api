@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_110001) do
   create_table "announcements", force: :cascade do |t|
     t.string "kind", default: "feature", null: false
     t.string "title", null: false
@@ -114,6 +114,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.integer "portal_version", default: 0, null: false
     t.integer "portal_failed_count", default: 0, null: false
     t.datetime "portal_locked_until"
+    t.datetime "portal_sent_at"
+    t.datetime "portal_opened_at"
     t.index ["calendar_feed_id", "uid"], name: "index_bookings_on_calendar_feed_id_and_uid", unique: true
     t.index ["group_id"], name: "index_bookings_on_group_id"
     t.index ["hold_expires_at"], name: "index_bookings_on_hold_expires_at"

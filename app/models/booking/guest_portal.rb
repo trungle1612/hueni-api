@@ -32,15 +32,21 @@ module Booking::GuestPortal
 
   def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
   # Saved with callbacks so Hoạt động logs Tạo link mới (#327); no validation, the booking itself doesn't change.
-  # with_lock reloads: two resets at once both count.
+  # with_lock reloads: two resets at once both count. The new link is not sent or opened yet (#332).
   def reset_portal_token!
     with_lock do
-      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil)
+      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil, portal_sent_at: nil, portal_opened_at: nil)
       save!(validate: false)
     end
   end
 
   def closes_on = end_date + PORTAL_DAYS
+
+  # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only, and only for the link of that version: a late
+  # call racing Tạo link mới must not mark the new link. update_all: no paper_trail version, not in Hoạt động.
+  # Sent is best effort: the desk tapped a way to send it, nobody knows the message went out.
+  def portal_sent!(version) = portal_mark(:portal_sent_at, version)
+  def portal_opened! = portal_mark(:portal_opened_at, portal_version)
 
   # The last 4 digits of the booking phone: :ok, :wrong or :locked. with_lock: parallel guesses count one by one.
   def try_portal_pin(last4)
@@ -97,6 +103,10 @@ module Booking::GuestPortal
   end
 
   private
+    def portal_mark(column, version)
+      self.class.where(id:, portal_version: version, column => nil).update_all(column => Time.current).positive?
+    end
+
     def portal_verifier = Rails.application.message_verifier(:guest_unlock)
 
     # Signed, not encrypted: the phone goes in as a keyed digest.
