@@ -13,16 +13,22 @@ module Booking::GuestPortal
   PORTAL_LOCK = 15.minutes
 
   included do
-    # No expiry, so a date change never kills the link: phase closes it. Tạo link mới bumps portal_version.
+    # The link's key (#335): 24 random base58 characters kept in the row, so the URL carries nothing else. No expiry,
+    # so a date change never kills the link: phase closes it. Tạo link mới gives a new one.
+    has_secure_token :portal_key, length: 24
+    # Links sent before #335 (a signed id + portal_version): they still open until Tạo link mới bumps the version.
     generates_token_for(:guest_portal) { portal_version }
   end
 
   class_methods do
-    # A portal token, or an older hueni.me one (booking or request signed_id): those reach a booking only until its
-    # first Tạo link mới. Returns [ booking or unaccepted request, came by an older token ], [ nil, false ] if neither.
+    # A portal key, or an older token: a signed one from before #335 (until Tạo link mới), or a hueni.me booking /
+    # request signed_id (until the first Tạo link mới). Returns [ booking or unaccepted request, came by an older
+    # token ], [ nil, false ] if neither.
     def find_by_portal_token(token)
-      booking = find_by_token_for(:guest_portal, token)
+      booking = find_by(portal_key: token.to_s)
       return [ booking, false ] if booking
+      booking = find_by_token_for(:guest_portal, token)
+      return [ booking, true ] if booking
       made = find_signed(token, purpose: :booking_site) || BookingRequest.find_signed(token, purpose: :booking_site)
       made = made.booking if made.is_a?(BookingRequest) && made.accepted?
       return [ nil, false ] if made.is_a?(Booking) && made.portal_version.positive?
@@ -30,12 +36,13 @@ module Booking::GuestPortal
     end
   end
 
-  def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
+  def portal_token = (portal_key if manual? && guest_phone)
   # Saved with callbacks so Hoạt động logs Tạo link mới (#327); no validation, the booking itself doesn't change.
   # with_lock reloads: two resets at once both count.
   def reset_portal_token!
     with_lock do
-      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil)
+      assign_attributes(portal_version: portal_version + 1, portal_key: self.class.generate_unique_secure_token(length: 24),
+        portal_failed_count: 0, portal_locked_until: nil)
       save!(validate: false)
     end
   end
