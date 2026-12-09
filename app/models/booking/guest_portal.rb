@@ -32,9 +32,12 @@ module Booking::GuestPortal
 
   def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
   # Saved with callbacks so Hoạt động logs Tạo link mới (#327); no validation, the booking itself doesn't change.
+  # with_lock reloads: two resets at once both count.
   def reset_portal_token!
-    assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil)
-    save!(validate: false)
+    with_lock do
+      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil)
+      save!(validate: false)
+    end
   end
 
   def closes_on = end_date + PORTAL_DAYS

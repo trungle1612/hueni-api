@@ -104,6 +104,18 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a cancelled or checked-out guest keeps the link until the page closes" do
+    log_in users(:owner)
+    @booking.update!(status: "cancelled", cancel_reason: "Khách huỷ")
+    get pms_booking_path(@booking)
+    assert_select "#link-khach input[value=?]", link
+
+    travel_to Time.zone.local(2026, 10, 17, 9) # closes_on = 3/10 + 14
+    get pms_booking_path(@booking)
+    assert_select "#link-khach", text: /Trang thông tin đã đóng, 14 ngày sau ngày trả phòng/
+    assert_select "#link-khach input, #link-khach form", 0
+  end
+
   test "Đã lưu shows the link above Xem trên lịch, or the reason without a phone" do
     log_in users(:owner)
     get saved_pms_booking_path(@booking)
