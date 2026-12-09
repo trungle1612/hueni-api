@@ -24,9 +24,10 @@ export default class extends Controller {
     )
   }
 
-  // Tin nhắn: the SMS app at the guest's number with the Lời nhắn typed in.
+  // Tin nhắn: the SMS app at the guest's number with the Lời nhắn typed in. Older iOS reads only &body=.
   sms({ currentTarget }) {
-    currentTarget.href = `sms:${this.phoneValue}?body=${encodeURIComponent(this.#message())}`
+    const join = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "&" : "?"
+    currentTarget.href = `sms:${this.phoneValue}${join}body=${encodeURIComponent(this.#message())}`
     this.#sent()
   }
 
@@ -66,10 +67,18 @@ export default class extends Controller {
     this.noteTarget.textContent = text
   }
 
+  // Shown as Đã gửi only once the server saved it; a refusal or a lost request leaves Chưa gửi to try again.
   #sent() {
-    if (!this.sentUrlValue) return
-    fetch(this.sentUrlValue, { method: "POST", headers: { "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content } }).catch(() => {})
-    this.sentUrlValue = ""
-    if (this.hasStatusTarget) this.statusTarget.textContent = "Đã gửi · khách chưa mở"
+    const url = this.sentUrlValue
+    if (!url || this.sending) return
+    this.sending = true
+    fetch(url, { method: "POST", headers: { "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content } })
+      .then((response) => {
+        if (!response.ok) throw new Error(response.status)
+        this.sentUrlValue = ""
+        if (this.hasStatusTarget) this.statusTarget.textContent = "Đã gửi · khách chưa mở"
+      })
+      .catch(() => {})
+      .finally(() => { this.sending = false })
   }
 }

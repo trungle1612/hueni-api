@@ -42,10 +42,11 @@ module Booking::GuestPortal
 
   def closes_on = end_date + PORTAL_DAYS
 
-  # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only. Not in Hoạt động: update_columns, no version.
+  # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only, and only for the link of that version: a late
+  # call racing Tạo link mới must not mark the new link. update_all: no paper_trail version, not in Hoạt động.
   # Sent is best effort: the desk tapped a way to send it, nobody knows the message went out.
-  def portal_sent! = portal_sent_at || update_columns(portal_sent_at: Time.current)
-  def portal_opened! = portal_opened_at || update_columns(portal_opened_at: Time.current)
+  def portal_sent!(version) = portal_mark(:portal_sent_at, version)
+  def portal_opened! = portal_mark(:portal_opened_at, portal_version)
 
   # The last 4 digits of the booking phone: :ok, :wrong or :locked. with_lock: parallel guesses count one by one.
   def try_portal_pin(last4)
@@ -102,6 +103,10 @@ module Booking::GuestPortal
   end
 
   private
+    def portal_mark(column, version)
+      self.class.where(id:, portal_version: version, column => nil).update_all(column => Time.current).positive?
+    end
+
     def portal_verifier = Rails.application.message_verifier(:guest_unlock)
 
     # Signed, not encrypted: the phone goes in as a keyed digest.

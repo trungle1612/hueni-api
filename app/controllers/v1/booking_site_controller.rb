@@ -61,7 +61,8 @@ class V1::BookingSiteController < V1::BaseController
   def status
     made, legacy = Booking.find_by_portal_token(params[:token])
     raise ActiveRecord::RecordNotFound unless made
-    # Khách đã mở (#332): only by the current link, not an older one.
+    # Khách đã mở (#332): the first open by the current link, not an older one. Can't tell the guest from the desk
+    # opening it or scanning its own QR. One write, then reads only.
     made.portal_opened! if made.is_a?(Booking) && !legacy
     json = status_json(made)
     json[:portal_token] = made.portal_token if legacy && json[:phase] != "closed" && made.portal_token

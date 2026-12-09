@@ -82,7 +82,7 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     staff!
     get pms_booking_path(@booking)
     assert_select "#link-khach input[value=?]", link
-    post pms_stay_sent_link_path(@booking)
+    post pms_stay_sent_link_path(@booking, v: 0)
     assert_response :no_content
     assert_changes -> { @booking.reload.portal_version } do
       post pms_stay_new_link_path(@booking)
@@ -93,12 +93,12 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     log_in users(:owner)
     get pms_booking_path(@booking)
     assert_select "#link-khach [data-guest-link-target=status]", "Chưa gửi cho khách"
-    assert_select "[data-guest-link-sent-url-value=?]", pms_stay_sent_link_path(@booking)
+    assert_select "[data-guest-link-sent-url-value=?]", pms_stay_sent_link_path(@booking, v: 0)
 
     assert_no_difference -> { @booking.versions.count } do
-      post pms_stay_sent_link_path(@booking)
+      post pms_stay_sent_link_path(@booking, v: 0)
       travel 1.hour
-      post pms_stay_sent_link_path(@booking)
+      post pms_stay_sent_link_path(@booking, v: 0)
     end
     assert_response :no_content
     assert_equal Time.zone.local(2026, 10, 1, 14), @booking.reload.portal_sent_at
@@ -114,8 +114,13 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     post pms_stay_new_link_path(@booking)
     follow_redirect!
     assert_select "#link-khach [data-guest-link-target=status]", "Chưa gửi cho khách"
+    assert_select "[data-guest-link-sent-url-value=?]", pms_stay_sent_link_path(@booking, v: 1)
     assert_select "#history", text: /Tạo link mới cho khách/
     assert_select "#history", text: /gửi|mở/i, count: 0
+    # A late Đã gửi from the old link's page doesn't mark the new link.
+    post pms_stay_sent_link_path(@booking, v: 0)
+    assert_response :no_content
+    assert_nil @booking.reload.portal_sent_at
   end
 
   test "a cancelled booking: the guest will see it cancelled" do
@@ -167,7 +172,7 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     assert_select "#link-khach input, #link-khach form", 0
     post pms_stay_new_link_path(@booking)
     assert_response :not_found
-    post pms_stay_sent_link_path(@booking)
+    post pms_stay_sent_link_path(@booking, v: 0)
     assert_response :not_found
 
     ical = Booking.create!(room: rooms(:garden), start_date: "2026-10-05", end_date: "2026-10-07", source: "ical",
@@ -195,7 +200,7 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     get saved_pms_booking_path(@booking)
     assert_select "#link-khach", text: /Gửi trang thông tin cho khách.*không cần cài app/m
     assert_select "#link-khach input[value=?]", link
-    assert_select "#link-khach [data-guest-link-sent-url-value=?]", pms_stay_sent_link_path(@booking)
+    assert_select "#link-khach [data-guest-link-sent-url-value=?]", pms_stay_sent_link_path(@booking, v: 0)
     assert_select "#link-khach button", text: "Gửi qua Zalo cho Anh Minh"
     assert_select "#link-khach form", 0
     assert_select "#link-khach + a", "Xem trên lịch"
@@ -211,7 +216,7 @@ class Pms::PortalLinkTest < ActionDispatch::IntegrationTest
     log_in users(:owner)
     post pms_stay_new_link_path(stay)
     assert_response :not_found
-    post pms_stay_sent_link_path(stay)
+    post pms_stay_sent_link_path(stay, v: 0)
     assert_response :not_found
     assert_equal [ 0, nil ], stay.reload.values_at(:portal_version, :portal_sent_at)
   end

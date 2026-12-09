@@ -32,10 +32,10 @@ class Pms::StaysController < Pms::BaseController
     redirect_to pms_booking_path(@booking, anchor: "link-khach"), status: :see_other, flash: { toast: "Đã tạo link mới. Link cũ không mở được nữa." }
   end
 
-  # Đã gửi (#332): fire-and-forget from the guest link's Sao chép, Zalo, Tin nhắn and App khác.
+  # Đã gửi (#332) from the guest link's Sao chép, Zalo, Tin nhắn and App khác; v = the portal_version the page showed.
   def sent_link
     raise ActiveRecord::RecordNotFound unless @booking.portal_token
-    @booking.portal_sent!
+    @booking.portal_sent!(params.expect(:v).to_i)
     head :no_content
   end
 
