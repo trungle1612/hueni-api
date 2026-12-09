@@ -1,8 +1,8 @@
 # Nhận phòng / Trả phòng from Hôm nay (#229) and Chi tiết đặt phòng (#231), Hoàn tác for owners; Đổi phòng and Đã khai báo lưu trú
-# for anyone at the desk (#247). The toast after Nhận / Trả offers Hoàn tác (flash[:undo]).
+# for anyone at the desk (#247), Tạo link mới too (#327). The toast after Nhận / Trả offers Hoàn tác (flash[:undo]).
 class Pms::StaysController < Pms::BaseController
   before_action :set_booking
-  before_action -> { authorize!(:operate, @booking.room.place) }, only: %i[check_in check_out move declare]
+  before_action -> { authorize!(:operate, @booking.room.place) }, only: %i[check_in check_out move declare new_link]
   before_action -> { authorize!(:manage, @booking.room.place) }, only: %i[undo_check_in undo_check_out]
 
   def check_in
@@ -24,6 +24,13 @@ class Pms::StaysController < Pms::BaseController
   end
 
   def declare = done("Đã khai báo lưu trú", nil, @booking.declare)
+
+  # Tạo link mới (#327): the guest's old links stop working. Only a booking that has a link.
+  def new_link
+    raise ActiveRecord::RecordNotFound unless @booking.portal_token
+    @booking.reset_portal_token!
+    redirect_to pms_booking_path(@booking, anchor: "link-khach"), status: :see_other, flash: { toast: "Đã tạo link mới. Link cũ không mở được nữa." }
+  end
 
   private
     def set_booking

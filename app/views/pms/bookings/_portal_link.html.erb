@@ -1,0 +1,28 @@
+<%# Gửi trang thông tin cho khách (#327): the guest portal link of a direct booking. Gửi qua Zalo = the phone's share sheet,
+    else the link is copied and Zalo opens at the guest's number. Chi tiết đặt phòng adds Tạo link mới (new_link). -%>
+<%# locals: (booking:, new_link: false) -%>
+<div id="link-khach" class="pms-panel p-3 flex flex-col gap-2.5">
+  <div>
+    <b class="block">Gửi trang thông tin cho khách</b>
+    <span class="text-[13px] text-pms-text-2">Giờ nhận phòng, đường đi, wifi và số liên hệ. Khách mở bằng điện thoại, không cần cài app.</span>
+  </div>
+  <% if (token = booking.portal_token) %>
+    <div class="flex flex-col gap-2.5" data-controller="share" data-share-zalo-value="https://zalo.me/<%= booking.guest_phone_dial.delete("+") %>">
+      <div class="flex items-center gap-2 py-1.5 pr-1.5 pl-3 rounded-md border border-pms-border-strong bg-pms-bg">
+        <input type="text" readonly value="https://hueni.me/dat-phong/<%= token %>" data-share-target="source" aria-label="Link trang thông tin cho khách"
+               class="flex-1 min-w-0 bg-transparent font-mono text-[13px] truncate outline-none">
+        <button type="button" class="pms-btn pms-btn-primary min-h-10" data-share-target="copy" data-action="share#copy">Sao chép</button>
+      </div>
+      <button type="button" class="pms-btn w-full" data-share-target="share" data-action="share#share">
+        <span class="truncate">Gửi qua Zalo<%= " cho #{booking.guest_name}" if booking.guest_name.present? %></span>
+      </button>
+    </div>
+    <% if new_link %>
+      <p class="text-[13px] text-pms-text-2">Ai có link đều xem được giờ và đường đến, nên chỉ gửi cho khách của đặt phòng này.</p>
+      <%= button_to "Tạo link mới", pms_stay_new_link_path(booking), class: "pms-btn w-full text-pms-danger border-pms-border",
+            form: { data: { turbo_confirm: "Tạo link mới? Link cũ sẽ không mở được nữa." } } %>
+    <% end %>
+  <% else %>
+    <p class="text-[13px] font-semibold">Cần số điện thoại của khách để gửi link.</p>
+  <% end %>
+</div>

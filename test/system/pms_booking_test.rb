@@ -65,4 +65,21 @@ class PmsBookingTest < ApplicationSystemTestCase
     assert_selector ".pms-toast", text: "Đã đổi phòng Limdim → Garden"
     assert_equal [ rooms(:garden), 40_000, 70_000 ], [ booking.reload.room, booking.discount, booking.paid ]
   end
+
+  test "Trang thông tin cho khách: Gửi qua Zalo is offered, Tạo link mới replaces the link (#327)" do
+    travel_to Time.zone.local(2026, 10, 1, 14)
+    booking = bookings(:limdim_confirmed)
+    booking.update!(guest_phone: "0905123456")
+    OmniAuth.config.mock_auth[:zalo2] = OmniAuth::AuthHash.new(provider: "zalo2", uid: "zalo-chi-lan")
+    visit pms_booking_path(booking)
+    click_button "Đăng nhập bằng Zalo"
+
+    old = find("#link-khach input").value
+    assert_equal "https://hueni.me/dat-phong/#{booking.portal_token}", old
+    # Shown with or without the phone's share sheet: the fallback opens Zalo at the guest's number.
+    assert_button "Gửi qua Zalo cho Anh Minh"
+    accept_confirm("Tạo link mới? Link cũ sẽ không mở được nữa.") { click_button "Tạo link mới" }
+    assert_selector ".pms-toast", text: "Đã tạo link mới"
+    assert_not_equal old, find("#link-khach input").value
+  end
 end
