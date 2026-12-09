@@ -248,6 +248,7 @@ Rails.application.routes.draw do
     get "places/:slug/booking_site", to: "booking_site#show", as: :booking_site
     post "places/:slug/bookings", to: "booking_site#create", as: :booking_site_bookings
     get "bookings/:token", to: "booking_site#status", as: :booking_site_status
+    post "bookings/:token/unlock", to: "booking_site#unlock", as: :booking_site_unlock
     get "places/:slug/photos", to: "photos#show", as: :place_photos
     match "*path", to: "base#preflight", via: :options
   end

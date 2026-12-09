@@ -39,6 +39,8 @@ class Room < ApplicationRecord
   validates :note, length: { maximum: 1000 }
   # Báo hỏng hoặc thiếu đồ (#166): shown until cleared; blocks nothing, the owner sets Bảo trì for that.
   normalizes :damage_note, with: ->(value) { value.squish.presence }
+  # The guest portal's (#326).
+  normalizes :wifi_name, :wifi_password, :door_code, with: ->(value) { value.strip.presence }
   validates :damage_note, length: { maximum: 200 }
   # Xoá phòng (#122): only a room that never had a booking (one added by mistake), so history and Báo cáo stay whole.
   before_destroy prepend: true do

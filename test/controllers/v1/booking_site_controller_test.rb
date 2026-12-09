@@ -61,7 +61,7 @@ class V1::BookingSiteControllerTest < ActionDispatch::IntegrationTest
 
     process :options, v1_booking_site_bookings_path(@place.slug), headers: { "Origin" => "https://hueni.me", "Access-Control-Request-Method" => "POST" }
     assert_response :no_content
-    assert_equal [ "https://hueni.me", "Content-Type" ], response.headers.values_at("Access-Control-Allow-Origin", "Access-Control-Allow-Headers")
+    assert_equal [ "https://hueni.me", "Content-Type, X-Booking-Unlock" ], response.headers.values_at("Access-Control-Allow-Origin", "Access-Control-Allow-Headers")
   end
 
   test "approve mode: the request is pending, holds the last room on hue-ni only; its link shows declined, expired or the booking" do

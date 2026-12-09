@@ -9,6 +9,8 @@ Rollbar.configure do |config|
   # Its param match is partial: :q also hides other keys with a "q" (quantity, X-Request-Id).
   config.scrub_fields |= Rails.application.config.filter_parameters.grep_v(Regexp) + [ :q ]
 
+  config.scrub_headers |= [ "X-Booking-Unlock" ] # keeps a guest's page unlocked (#326)
+
   # 4xx are not errors.
   config.exception_level_filters.merge!(
     "ActiveRecord::RecordNotFound" => "ignore",

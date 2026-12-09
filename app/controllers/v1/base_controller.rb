@@ -7,7 +7,7 @@ class V1::BaseController < ActionController::API
 
   def preflight
     response.headers["Access-Control-Allow-Methods"] = "GET, POST"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Booking-Unlock"
     response.headers["Access-Control-Max-Age"] = "3600"
     head :no_content
   end

@@ -8,6 +8,9 @@ module Booking::GuestPortal
   PORTAL_CHANGES_FOR = 48.hours
   # Used while the homestay has no Giờ trả phòng.
   PORTAL_CHECK_OUT = "12:00"
+  # Every 5th wrong try locks the unlock (#326), twice as long each time: 10,000 codes can't be walked through.
+  PORTAL_TRIES = 5
+  PORTAL_LOCK = 15.minutes
 
   included do
     # No expiry, so a date change never kills the link: phase closes it. Tạo link mới bumps portal_version.
@@ -28,9 +31,37 @@ module Booking::GuestPortal
   end
 
   def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
-  def reset_portal_token! = increment!(:portal_version)
+  def reset_portal_token!
+    increment!(:portal_version)
+    update_columns(portal_failed_count: 0, portal_locked_until: nil)
+  end
 
   def closes_on = end_date + PORTAL_DAYS
+
+  # The last 4 digits of the booking phone: :ok, :wrong or :locked. with_lock: parallel guesses count one by one.
+  def try_portal_pin(last4)
+    with_lock do
+      next :locked if portal_locked_until&.future?
+      digits = guest_phone.to_s.delete("^0-9").last(4)
+      if digits.size == 4 && ActiveSupport::SecurityUtils.secure_compare(digits, last4.to_s)
+        update_columns(portal_failed_count: 0, portal_locked_until: nil)
+        next :ok
+      end
+      failed = portal_failed_count + 1
+      locks, rest = failed.divmod(PORTAL_TRIES)
+      update_columns(portal_failed_count: failed, portal_locked_until: ((PORTAL_LOCK * 2**(locks - 1)).from_now if rest.zero?))
+      :wrong
+    end
+  end
+
+  def portal_tries_left = portal_locked_until&.future? ? 0 : PORTAL_TRIES - portal_failed_count % PORTAL_TRIES
+
+  # What keeps a device unlocked. Dies with Tạo link mới, a new guest phone, and when the page closes.
+  def portal_unlock = portal_verifier.generate(portal_unlock_claim, expires_at: closes_on.in_time_zone)
+  def portal_unlocked?(value) = value.present? && portal_verifier.verified(value) == portal_unlock_claim
+
+  # Wi‑Fi and mã cửa: a confirmed guest, from the arrival day to check-out.
+  def portal_door_open? = confirmed? && !held? && phase == "during"
 
   # before | during | after | closed. A guest arriving after midnight is during: the stay lasts until check-out time.
   def phase
@@ -60,4 +91,12 @@ module Booking::GuestPortal
       [ moved, dated ].compact
     end
   end
+
+  private
+    def portal_verifier = Rails.application.message_verifier(:guest_unlock)
+
+    # Signed, not encrypted: the phone goes in as a keyed digest.
+    def portal_unlock_claim
+      [ id, portal_version, OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, guest_phone.to_s) ]
+    end
 end

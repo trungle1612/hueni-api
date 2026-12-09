@@ -2,8 +2,13 @@
 # the guest's status link. Never another guest's data; the request answers with the booking code, amounts and bank only.
 # Approve mode (#282): the request is a BookingRequest (pending until the homestay answers); its link follows it to the booking.
 class V1::BookingSiteController < V1::BaseController
+  # The guest's page can carry the Wi‑Fi password and mã cửa (#326): no cache keeps it.
+  before_action :no_store, only: %i[status unlock]
   rate_limit to: 60, within: 1.minute, only: %i[show status]
-  rate_limit to: 5, within: 10.minutes, only: :create,
+  # name: keeps each limit's own counter; unnamed ones in a controller share it.
+  rate_limit to: 5, within: 10.minutes, only: :create, name: "book",
+    with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
+  rate_limit to: 20, within: 10.minutes, only: :unlock, name: "unlock",
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
 
   # ?from=&to= (YYYY-MM-DD): rooms (#290, #302): each shown room, free on hue-ni and its stay for those nights. room_types
@@ -58,7 +63,21 @@ class V1::BookingSiteController < V1::BaseController
     raise ActiveRecord::RecordNotFound unless made
     json = status_json(made)
     json[:portal_token] = made.portal_token if legacy && json[:phase] != "closed" && made.portal_token
+    json[:private] = private_json(made) if made.is_a?(Booking) && json[:phase] != "closed" && made.portal_unlocked?(request.headers["X-Booking-Unlock"])
     render json:
+  end
+
+  # { last4 } of the booking phone opens the name, money, Wi‑Fi and mã cửa (#326).
+  def unlock
+    made, = Booking.find_by_portal_token(params[:token])
+    raise ActiveRecord::RecordNotFound unless made.is_a?(Booking) && made.guest_phone && made.phase != "closed"
+    # Not counted as a try: junk must not lock the real guest out.
+    return render(json: { error: "invalid", message: "Nhập 4 số cuối điện thoại." }, status: :unprocessable_entity) unless params[:last4].to_s.match?(/\A\d{4}\z/)
+    case made.try_portal_pin(params[:last4])
+    when :ok then render json: { unlock: made.portal_unlock, expires_at: made.closes_on.in_time_zone, private: private_json(made) }
+    when :wrong then render json: { error: "wrong_pin", left: made.portal_tries_left }, status: :unprocessable_entity
+    else render json: { error: "locked", until: made.portal_locked_until }, status: :too_many_requests
+    end
   end
 
   private
@@ -74,15 +93,29 @@ class V1::BookingSiteController < V1::BaseController
         hold_expires_at: booking.hold_expires_at, homestay: place.name,
         start_date: booking.start_date, end_date: booking.end_date, room_type: booking.room.room_type_label, room: booking.room.name, guests: booking.guests,
         total: booking.total, deposit: request ? booking.site_deposit(request.deposit_percent) : booking.site_deposit, paid: booking.paid,
-        bank: ({ name: place.bank_name, account: place.bank_account, holder: place.bank_holder, content: booking.code.delete("-") } if booking.held? && place.bank?),
+        bank: (bank_json(booking) if booking.held?),
         phone: (place.phone if place.site_show_phone), transfers: transfers_json(booking.transfers),
         slug: place.slug, phase:, closes_on: booking.closes_on,
         check_in: place.check_in_time, check_out: place.check_out_time, rules: place.house_rules, arrival_note: place.arrival_note,
         cancelled_at: booking.cancelled_at, cancel_reason: cancel_label(booking), cancel_policy: Place::CANCEL_POLICIES[place.cancel_policy].first,
         changes: booking.portal_changes,
-        # try: rooms.door_code arrives with the unlock (#326). Never the value.
-        door_code_available: booking.room.try(:door_code).present?
+        # Never the value: that is private_json's.
+        door_code_available: booking.room.door_code.present?
       }.merge(request ? { request: request.code } : {})
+    end
+
+    def private_json(booking)
+      room = booking.room
+      due = (booking.due unless booking.cancelled?)
+      json = { guest_name: booking.guest_name, total: booking.total, paid: booking.paid, due:,
+        bank: (bank_json(booking) if due&.positive?), transfers: transfers_json(booking.transfers) }
+      return json unless booking.portal_door_open?
+      json.merge(wifi: ({ name: room.wifi_name, password: room.wifi_password } if room.wifi_name || room.wifi_password), door_code: room.door_code)
+    end
+
+    def bank_json(booking)
+      place = booking.room.place
+      { name: place.bank_name, account: place.bank_account, holder: place.bank_holder, content: booking.code.delete("-") } if place.bank?
     end
 
     # Text typed under Khác is the homestay's own note (it may name people): the guest reads only the preset reasons.
