@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
   create_table "announcements", force: :cascade do |t|
     t.string "kind", default: "feature", null: false
     t.string "title", null: false
@@ -112,6 +112,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.boolean "online", default: false, null: false
     t.datetime "hold_expires_at"
     t.integer "portal_version", default: 0, null: false
+    t.integer "portal_failed_count", default: 0, null: false
+    t.datetime "portal_locked_until"
     t.index ["calendar_feed_id", "uid"], name: "index_bookings_on_calendar_feed_id_and_uid", unique: true
     t.index ["group_id"], name: "index_bookings_on_group_id"
     t.index ["hold_expires_at"], name: "index_bookings_on_hold_expires_at"
@@ -382,6 +384,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.json "amenities", default: [], null: false
     t.text "note"
     t.string "damage_note"
+    t.string "wifi_name"
+    t.string "wifi_password"
+    t.string "door_code"
     t.index ["place_id", "name"], name: "index_rooms_on_place_id_and_name", unique: true
     t.check_constraint "housekeeping IN ('clean', 'dirty', 'maintenance')", name: "rooms_housekeeping_values"
     t.check_constraint "room_type IN ('single', 'double', 'family', 'dorm', 'studio', 'villa')", name: "rooms_room_type_values"
