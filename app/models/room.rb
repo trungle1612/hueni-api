@@ -41,6 +41,7 @@ class Room < ApplicationRecord
   normalizes :damage_note, with: ->(value) { value.squish.presence }
   # The guest portal's (#326).
   normalizes :wifi_name, :wifi_password, :door_code, with: ->(value) { value.strip.presence }
+  validates :wifi_name, :wifi_password, :door_code, length: { maximum: 100 }
   validates :damage_note, length: { maximum: 200 }
   # Xoá phòng (#122): only a room that never had a booking (one added by mistake), so history and Báo cáo stay whole.
   before_destroy prepend: true do

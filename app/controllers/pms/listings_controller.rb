@@ -24,7 +24,7 @@ class Pms::ListingsController < Pms::BaseController
   end
 
   def rules
-    if @place.update(params.expect(place: %i[check_in_time check_out_time house_rules]))
+    if @place.update(params.expect(place: %i[check_in_time check_out_time house_rules arrival_note]))
       redirect_to pms_listing_path, status: :see_other, flash: { toast: SAVED }
     else
       @rules_failed = true

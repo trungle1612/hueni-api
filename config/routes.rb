@@ -88,6 +88,7 @@ Rails.application.routes.draw do
       post "hoan-tac-tra-phong", action: :undo_check_out, as: :undo_check_out
       post "doi-phong", action: :move, as: :move
       post "khai-bao", action: :declare, as: :declare
+      post "link-moi", action: :new_link, as: :new_link
     end
     post "dua-don/:id/xong", to: "transfers#done", as: :transfer_done
   end

@@ -65,6 +65,13 @@
   <% end %>
 </section>
 
+<%# OTA guests get their page from the OTA (#327). %>
+<% if b.manual? && operate %>
+  <section class="px-4 pt-4" aria-label="Trang thông tin cho khách">
+    <%= render "portal_link", booking: b, new_link: true %>
+  </section>
+<% end %>
+
 <% if (transfers = b.transfers.to_a).any? %>
   <section id="dua-don" class="px-4 pt-4" aria-labelledby="h-transfer">
     <h2 id="h-transfer" class="pms-sec-h">Đưa đón sân bay</h2>

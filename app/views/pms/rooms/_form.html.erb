@@ -69,6 +69,28 @@
     </div>
   </section>
 
+  <%# Trang thông tin cho khách (#327): shown to a guest who typed the last 4 phone digits, from the arrival day. %>
+  <section class="px-4 pt-4" aria-labelledby="h-g">
+    <h2 id="h-g" class="pms-sec-h">Wi‑Fi và mã cửa <span class="font-normal">· hiện cho khách từ ngày nhận phòng</span></h2>
+    <div class="pms-panel p-3 flex flex-col gap-3.5">
+      <div class="grid grid-cols-2 gap-3">
+        <% [ [ :wifi_name, "Tên Wi‑Fi" ], [ :wifi_password, "Mật khẩu Wi‑Fi" ] ].each do |attr, name| %>
+          <div class="flex flex-col gap-1.5 min-w-0">
+            <%= form.label attr, name, class: "text-[13px] font-semibold" %>
+            <%= form.text_field attr, maxlength: 100, autocomplete: "off", autocapitalize: "off", spellcheck: false, class: pms_input_class(room, attr), aria: field_aria(room, attr) %>
+            <%= pms_field_error(room, attr) %>
+          </div>
+        <% end %>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <%= form.label :door_code, class: "text-[13px] font-semibold" do %>Mã cửa <span class="font-normal text-pms-text-2">· nếu có</span><% end %>
+        <%= form.text_field :door_code, maxlength: 100, autocomplete: "off", spellcheck: false, class: pms_input_class(room, :door_code), aria: field_aria(room, :door_code, hint: "door_code_help") %>
+        <p id="door_code_help" class="text-[13px] text-pms-text-2">Đổi mã sau mỗi lượt khách.</p>
+        <%= pms_field_error(room, :door_code) %>
+      </div>
+    </div>
+  </section>
+
   <section class="px-4 pt-4" aria-labelledby="h-o">
     <h2 id="h-o" class="pms-sec-h">Vận hành</h2>
     <div class="pms-panel p-3 flex flex-col gap-3.5">

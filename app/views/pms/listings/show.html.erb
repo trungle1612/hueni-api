@@ -194,14 +194,19 @@
           <%= form.text_area :house_rules, rows: 4, maxlength: 2000, placeholder: "Ví dụ: Không hút thuốc trong phòng. Giữ yên lặng sau 22:00.", class: "#{pms_input_class(place, :house_rules)} h-auto py-2.5", aria: field_aria(place, :house_rules) %>
           <%= pms_field_error(place, :house_rules) %>
         </div>
-        <% listing_errors = place.errors.reject { it.attribute.in?(%i[check_in_time check_out_time house_rules]) }.map(&:full_message).uniq %>
+        <div class="flex flex-col gap-1.5">
+          <%= form.label :arrival_note, class: "text-[13px] font-semibold" do %>Hướng dẫn đường đến <span class="font-normal text-pms-text-2">· nếu có</span><% end %>
+          <%= form.text_area :arrival_note, rows: 3, maxlength: 1000, placeholder: "Ví dụ: Kiệt nhỏ, ô tô dừng ở đầu kiệt", class: "#{pms_input_class(place, :arrival_note)} h-auto py-2.5", aria: field_aria(place, :arrival_note) %>
+          <%= pms_field_error(place, :arrival_note) %>
+        </div>
+        <% listing_errors = place.errors.reject { it.attribute.in?(%i[check_in_time check_out_time house_rules arrival_note]) }.map(&:full_message).uniq %>
         <% if listing_errors.any? %>
           <div id="rules_listing_errors" role="alert" class="text-[13px] font-semibold text-pms-danger">
             <% listing_errors.each do |message| %><p><%= message %></p><% end %>
             <p class="font-normal">Đang hiện trên hue-ni nên phải đủ các mục này. Sửa mục còn thiếu hoặc tạm dừng hiển thị rồi lưu lại.</p>
           </div>
         <% end %>
-        <p class="text-[13px] text-pms-text-2">Khách thấy trên hue-ni trước khi gửi yêu cầu.</p>
+        <p class="text-[13px] text-pms-text-2">Khách thấy trên hue-ni trước khi gửi yêu cầu; đường đến chỉ hiện trên trang đặt phòng của khách.</p>
         <%= form.button "Lưu", class: "pms-btn pms-btn-primary w-full" %>
       <% end %>
       <button type="button" class="pms-btn pms-btn-ghost w-full" popovertarget="rules_sheet" popovertargetaction="hide">Đóng</button>

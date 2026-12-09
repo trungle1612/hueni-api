@@ -91,10 +91,11 @@ class Place < ApplicationRecord
   SITE_REPLY_MINUTES = [ 15, 30, 120 ].freeze
   validates :site_mode, inclusion: { in: SITE_MODES }
   validates :site_reply_minutes, inclusion: { in: SITE_REPLY_MINUTES }
-  # Giờ nhận, trả phòng and Quy định, shown to guests.
-  normalizes :check_in_time, :check_out_time, :house_rules, with: ->(value) { value.strip.presence }
+  # Giờ nhận, trả phòng, Quy định and Hướng dẫn đường đến (#327), shown to guests.
+  normalizes :check_in_time, :check_out_time, :house_rules, :arrival_note, with: ->(value) { value.strip.presence }
   validates :check_in_time, :check_out_time, format: { with: /\A([01]\d|2[0-3]):[0-5]\d\z/, message: "phải theo dạng 14:00" }, allow_nil: true
   validates :house_rules, length: { maximum: 2000 }
+  validates :arrival_note, length: { maximum: 1000 }
 
   # Thông tin cần có before the page can be turned on, by checklist item: the error when it's missing.
   SITE_CHECKLIST = {

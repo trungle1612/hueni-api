@@ -176,6 +176,7 @@ class Activity
         names = Room.where(id: changes["room_id"]).to_h { [ it.id, it.name ] }
         [ :stay, "Đổi phòng", "#{activity_guest(after)}: #{names[changes["room_id"][0]]} → #{names[changes["room_id"][1]]}" ]
       elsif changes.key?("declared_at") then [ :ok, "Khai báo lưu trú", activity_guest(after) ]
+      elsif changes.key?("portal_version") then [ :edit, "Tạo link mới cho khách", activity_guest(after) ]
       elsif changes.key?("removed_from_feed_at")
         after["removed_from_feed_at"] ? [ :error, "OTA đã huỷ, khách đang ở", activity_guest(after) ] : [ :sync, "OTA có lại đặt phòng", activity_stay(after) ]
       elsif changes.key?("checked_in_at")

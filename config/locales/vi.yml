@@ -27,6 +27,7 @@ vi:
         check_in_time: Giờ nhận phòng
         check_out_time: Giờ trả phòng
         house_rules: Quy định
+        arrival_note: Hướng dẫn đường đến
         cancel_policy: Chính sách huỷ
         transfer_partner: Đưa đón sân bay
         transfer_price: Giá mỗi chuyến
@@ -54,6 +55,9 @@ vi:
         room_type: Loại phòng
         note: Ghi chú nội bộ
         photos: Ảnh phòng
+        wifi_name: Tên Wi‑Fi
+        wifi_password: Mật khẩu Wi‑Fi
+        door_code: Mã cửa
       booking:
         start_date: Ngày nhận phòng
         end_date: Ngày trả phòng
