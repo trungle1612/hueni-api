@@ -62,10 +62,11 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
   test "an older token works and is upgraded, until Tạo link mới revokes every earlier link" do
     request = BookingRequest.create!(place: @place, booking: @booking, status: "accepted", deposit_percent: 50, reply_by: 1.hour.from_now,
       start_date: @booking.start_date, end_date: @booking.end_date, guests: 2, guest_name: "Chị Hoa", guest_phone: "0905111333")
-    old = [ @booking.portal_token, legacy(@booking), legacy(request) ]
+    old = [ @booking.portal_token, @booking.generate_token_for(:guest_portal), legacy(@booking), legacy(request) ]
     old.drop(1).each do |token|
       open_link token
       assert_equal request.code, body["request"]
+      assert_equal @booking.portal_token, body["portal_token"]
       open_link body["portal_token"]
       assert_response :success
       assert_not body.key?("portal_token")
@@ -125,7 +126,16 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
     assert_equal "/v1/bookings/[FILTERED]?x=1", request.filtered_path
   end
 
-  test "tokens fit in a path" do
-    assert((1..3000).none? { Booking.new(id: it).generate_token_for(:guest_portal).match?(%r{[/.?#]}) })
+  test "the link is a short random key (#335): new on Tạo link mới, never in the history" do
+    key = @booking.portal_token
+    assert_match(/\A[1-9A-HJ-NP-Za-km-z]{24}\z/, key)
+    assert_equal "https://hueni.me/dat-phong/#{key}".size, 51
+    @booking.update!(note: "đổi ghi chú")
+    @booking.reset_portal_token!
+    assert_not_equal key, @booking.reload.portal_token
+    assert_match(/\A[1-9A-HJ-NP-Za-km-z]{24}\z/, @booking.portal_token)
+    assert @booking.versions.none? { [ it.object, it.object_changes ].join.include?(key) || it.object.to_s.include?("portal_key") }
+    open_link key
+    assert_response :not_found
   end
 end
