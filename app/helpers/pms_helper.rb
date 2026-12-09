@@ -153,4 +153,14 @@ module PmsHelper
 
   # A checked-out bar keeps its booked dates; an overdue one grows through today.
   def booking_bar_end(booking) = booking.overdue? ? booking.occupied_until : booking.end_date
+
+  # Mã QR (#332) as an SVG: one path of the dark runs per row, inside the 4-module quiet zone scanners need.
+  def pms_qr(text, label:)
+    modules = RQRCodeCore::QRCode.new(text, level: :m).modules
+    runs = modules.each_with_index.flat_map do |row, y|
+      row.each_index.slice_when { |a, b| row[a] != row[b] }.filter_map { "M#{it.first + 4} #{y + 4}h#{it.size}v1h-#{it.size}z" if row[it.first] }
+    end
+    size = modules.size + 8
+    tag.svg(tag.path(d: runs.join), viewBox: "0 0 #{size} #{size}", role: "img", aria: { label: }, "shape-rendering": "crispEdges", class: "block size-40 shrink-0 bg-white")
+  end
 end

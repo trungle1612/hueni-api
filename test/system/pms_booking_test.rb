@@ -66,7 +66,7 @@ class PmsBookingTest < ApplicationSystemTestCase
     assert_equal [ rooms(:garden), 40_000, 70_000 ], [ booking.reload.room, booking.discount, booking.paid ]
   end
 
-  test "Trang thông tin cho khách: Gửi qua Zalo is offered, Tạo link mới replaces the link (#327)" do
+  test "Trang thông tin cho khách: Gửi qua Zalo, the ⋯ sheet, Tạo link mới replaces the link (#327, #332)" do
     travel_to Time.zone.local(2026, 10, 1, 14)
     booking = bookings(:limdim_confirmed)
     booking.update!(guest_phone: "0905123456")
@@ -78,8 +78,29 @@ class PmsBookingTest < ApplicationSystemTestCase
     assert_equal "https://hueni.me/dat-phong/#{booking.portal_token}", old
     # Shown with or without the phone's share sheet: the fallback opens Zalo at the guest's number.
     assert_button "Gửi qua Zalo cho Anh Minh"
-    accept_confirm("Tạo link mới? Link cũ sẽ không mở được nữa.") { click_button "Tạo link mới" }
+    assert_text "Chưa gửi cho khách"
+
+    # ⋯ sheet (#332): Mã QR of the link; the edited Lời nhắn is copied with the link and counts as Đã gửi.
+    find("button[aria-label='Cách gửi khác và cài đặt trang']").click
+    within("#gui-link") do
+      assert_no_selector "#gui-link_qr svg"
+      click_button "Mã QR"
+      assert_selector "#gui-link_qr svg[aria-label='Mã QR của link trang thông tin']"
+      assert_selector "button[aria-pressed=true]", text: "Mã QR"
+      fill_in "Lời nhắn kèm link", with: "Chào Anh Minh, mở link nhé"
+      page.driver.browser.execute_cdp("Browser.grantPermissions", permissions: %w[clipboardReadWrite clipboardSanitizedWrite])
+      click_button "Sao chép lời nhắn và link"
+      assert_text "Đã sao chép lời nhắn kèm link."
+      assert_equal "Chào Anh Minh, mở link nhé #{old}", evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+    end
+    assert_text "Đã gửi · khách chưa mở"
+    assert_predicate booking.reload.portal_sent_at, :present?
+
+    within("#gui-link") do
+      accept_confirm("Tạo link mới? Link cũ sẽ không mở được nữa.") { click_button "Tạo link mới, link cũ ngừng hoạt động" }
+    end
     assert_selector ".pms-toast", text: "Đã tạo link mới"
     assert_not_equal old, find("#link-khach input").value
+    assert_text "Chưa gửi cho khách"
   end
 end

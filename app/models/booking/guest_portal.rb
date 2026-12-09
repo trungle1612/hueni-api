@@ -32,15 +32,20 @@ module Booking::GuestPortal
 
   def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
   # Saved with callbacks so Hoạt động logs Tạo link mới (#327); no validation, the booking itself doesn't change.
-  # with_lock reloads: two resets at once both count.
+  # with_lock reloads: two resets at once both count. The new link is not sent or opened yet (#332).
   def reset_portal_token!
     with_lock do
-      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil)
+      assign_attributes(portal_version: portal_version + 1, portal_failed_count: 0, portal_locked_until: nil, portal_sent_at: nil, portal_opened_at: nil)
       save!(validate: false)
     end
   end
 
   def closes_on = end_date + PORTAL_DAYS
+
+  # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only. Not in Hoạt động: update_columns, no version.
+  # Sent is best effort: the desk tapped a way to send it, nobody knows the message went out.
+  def portal_sent! = portal_sent_at || update_columns(portal_sent_at: Time.current)
+  def portal_opened! = portal_opened_at || update_columns(portal_opened_at: Time.current)
 
   # The last 4 digits of the booking phone: :ok, :wrong or :locked. with_lock: parallel guesses count one by one.
   def try_portal_pin(last4)

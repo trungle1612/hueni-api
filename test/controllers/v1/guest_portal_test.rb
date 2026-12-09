@@ -80,6 +80,28 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "Khách đã mở (#332): the first open by the current link, not an older or a wrong one; Tạo link mới clears it" do
+    open_link legacy(@booking)
+    open_link "sai"
+    assert_nil @booking.reload.portal_opened_at
+
+    open_link @booking.portal_token
+    assert_equal Time.current, @booking.reload.portal_opened_at
+    at 2, 9
+    assert_no_difference -> { @booking.versions.count } do
+      open_link @booking.portal_token
+    end
+    assert_equal Time.zone.local(2026, 10, 1, 12), @booking.reload.portal_opened_at
+
+    old = @booking.portal_token
+    @booking.update_columns(portal_sent_at: Time.current)
+    @booking.reset_portal_token!
+    assert_equal [ nil, nil ], @booking.reload.values_at(:portal_sent_at, :portal_opened_at)
+    assert_equal %w[portal_version], @booking.versions.last.object_changes.keys
+    open_link old
+    assert_nil @booking.reload.portal_opened_at
+  end
+
   test "recent room and date changes, then the cancellation without the homestay's own words" do
     token = @booking.portal_token
     other = @place.rooms.create!(name: "Sen", max_guests: 2)

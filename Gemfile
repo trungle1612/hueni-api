@@ -83,3 +83,6 @@ gem "newrelic_rpm", "~> 10.9"
 # Ảnh phòng (#187): resize to WebP and strip EXIF with libvips (in the Docker image).
 gem "image_processing", "~> 2.0", require: false
 gem "ruby-vips", "~> 2.3", require: false
+
+# Mã QR of the guest's link (#332), drawn as SVG by PmsHelper#pms_qr. No dependencies.
+gem "rqrcode_core", "~> 2.1"

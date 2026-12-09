@@ -1,7 +1,8 @@
 <%# Gửi trang thông tin cho khách (#327): the guest portal link of a direct booking. Gửi qua Zalo copies the link and opens
-    Zalo at the guest's number, so it can't go to someone else. Chi tiết đặt phòng adds Tạo link mới (new_link).
+    Zalo at the guest's number, so it can't go to someone else. Chi tiết đặt phòng (detail) adds the Đã gửi / Khách đã mở
+    line and the ⋯ sheet (#332): Lời nhắn kèm link, Tin nhắn, App khác, Mã QR and Tạo link mới.
     Cancelled and checked-out guests keep their page (reason, receipt) until it closes. -%>
-<%# locals: (booking:, new_link: false) -%>
+<%# locals: (booking:, detail: false) -%>
 <div id="link-khach" class="pms-panel p-3 flex flex-col gap-2.5">
   <div>
     <b class="block">Gửi trang thông tin cho khách</b>
@@ -10,20 +11,90 @@
   <% if booking.portal_token && booking.phase == "closed" %>
     <p class="text-[13px] font-semibold">Trang thông tin đã đóng, <%= Booking::PORTAL_DAYS %> ngày sau ngày trả phòng.</p>
   <% elsif (token = booking.portal_token) %>
-    <div class="flex flex-col gap-2.5" data-controller="share" data-share-zalo-value="https://zalo.me/<%= booking.guest_phone_dial.delete("+") %>">
+    <% url = "https://hueni.me/dat-phong/#{token}" %>
+    <%= tag.div class: "flex flex-col gap-2.5", data: { controller: "guest-link",
+          guest_link_zalo_value: "https://zalo.me/#{booking.guest_phone_dial.delete("+")}", guest_link_phone_value: booking.guest_phone_dial,
+          guest_link_sent_url_value: (pms_stay_sent_link_path(booking) unless booking.portal_sent_at) } do %>
       <div class="flex items-center gap-2 py-1.5 pr-1.5 pl-3 rounded-md border border-pms-border-strong bg-pms-bg">
-        <input type="text" readonly value="https://hueni.me/dat-phong/<%= token %>" data-share-target="source" aria-label="Link trang thông tin cho khách"
+        <input type="text" readonly value="<%= url %>" data-guest-link-target="link" aria-label="Link trang thông tin cho khách"
                class="flex-1 min-w-0 bg-transparent font-mono text-[13px] truncate outline-none">
-        <button type="button" class="pms-btn pms-btn-primary min-h-10" data-share-target="copy" data-action="share#copy">Sao chép</button>
+        <button type="button" class="pms-btn pms-btn-primary min-h-10" data-guest-link-target="copy" data-action="guest-link#copy">Sao chép</button>
       </div>
-      <button type="button" class="pms-btn w-full" data-share-target="share" data-action="share#share">
-        <span class="truncate">Gửi qua Zalo<%= " cho #{booking.guest_name}" if booking.guest_name.present? %></span>
-      </button>
-    </div>
-    <% if new_link %>
-      <p class="text-[13px] text-pms-text-2">Ai có link đều xem được giờ và đường đến, nên chỉ gửi cho khách của đặt phòng này.</p>
-      <%= button_to "Tạo link mới", pms_stay_new_link_path(booking), class: "pms-btn w-full text-pms-danger border-pms-border",
-            form: { data: { turbo_confirm: "Tạo link mới? Link cũ sẽ không mở được nữa." } } %>
+      <% if detail %>
+        <% if booking.cancelled? %>
+          <p class="text-[13px] text-pms-text-2">Khách mở link sẽ thấy đặt phòng đã huỷ</p>
+        <% elsif booking.portal_opened_at %>
+          <p class="text-[13px] font-semibold text-pms-pos">Khách đã mở lúc <%= booking.portal_opened_at.strftime("%d/%m %H:%M") %></p>
+        <% elsif booking.portal_sent_at %>
+          <p class="text-[13px] text-pms-text-2">Đã gửi · khách chưa mở</p>
+        <% else %>
+          <p class="text-[13px] text-pms-text-2" data-guest-link-target="status">Chưa gửi cho khách</p>
+        <% end %>
+      <% end %>
+      <div class="flex gap-2">
+        <button type="button" class="pms-btn flex-1 min-w-0" data-action="guest-link#zalo">
+          <span class="truncate">Gửi qua Zalo<%= " cho #{booking.guest_name}" if booking.guest_name.present? %></span>
+        </button>
+        <% if detail %>
+          <button type="button" class="pms-btn px-3" popovertarget="gui-link" aria-label="Cách gửi khác và cài đặt trang">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>
+          </button>
+        <% end %>
+      </div>
+
+      <% if detail %>
+        <% place = booking.room.place %>
+        <div id="gui-link" popover class="pms-sheet max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="gui-link_t">
+          <div class="flex flex-col gap-3">
+            <div>
+              <h2 id="gui-link_t" class="text-base font-semibold">Gửi trang thông tin cho khách</h2>
+              <p class="text-[13px] text-pms-text-2">Khách mở bằng điện thoại, không cần cài app hay đăng nhập.</p>
+            </div>
+            <label class="flex flex-col gap-1.5 text-[13px] font-semibold">Lời nhắn kèm link
+              <%= text_area_tag :guest_message, "Chào #{booking.guest_name.presence || "bạn"}, #{place.name} gửi thông tin đặt phòng: " \
+                    "#{"giờ nhận phòng #{place.check_in_time} " if place.check_in_time}ngày #{booking.start_date.strftime("%d/%m")}, " \
+                    "đường đi, wifi và số liên hệ. Mở link này nhé: #{url}",
+                    id: "gui-link_msg", rows: 5, class: "pms-input h-auto py-2.5 font-normal leading-normal", data: { guest_link_target: "message" } %>
+            </label>
+            <button type="button" class="pms-btn w-full" data-action="guest-link#copyMessage">Sao chép lời nhắn và link</button>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[13px] font-semibold">Gửi bằng</span>
+              <div class="grid grid-cols-4 gap-2 text-xs font-semibold">
+                <% channel = "flex flex-col items-center justify-center gap-1 min-h-16 rounded-lg border border-pms-border bg-pms-surface cursor-pointer aria-pressed:border-pms-primary aria-pressed:bg-pms-primary-bg aria-pressed:text-pms-primary" %>
+                <button type="button" class="<%= channel %>" data-action="guest-link#zalo" data-guest-link-message-param="true">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/></svg>Zalo
+                </button>
+                <a href="sms:<%= booking.guest_phone_dial %>" class="<%= channel %>" data-action="guest-link#sms">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Tin nhắn
+                </a>
+                <button type="button" class="<%= channel %>" data-action="guest-link#share">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>App khác
+                </button>
+                <button type="button" class="<%= channel %>" aria-pressed="false" aria-controls="gui-link_qr" data-action="guest-link#qr">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h.01M17 17h3v3"/></svg>Mã QR
+                </button>
+              </div>
+              <p class="text-[13px] text-pms-text-2 empty:hidden" role="status" data-guest-link-target="note"></p>
+            </div>
+            <div id="gui-link_qr" class="flex items-center gap-3 p-3 rounded-lg border border-pms-border" hidden data-guest-link-target="qr">
+              <%= pms_qr url, label: "Mã QR của link trang thông tin" %>
+              <p class="text-[13px] text-pms-text-2">Khách quét bằng camera điện thoại. Hợp khi khách đang đứng ở quầy.</p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[13px] font-semibold">Khách sẽ thấy</span>
+              <ul class="list-disc pl-5 text-[13px] text-pms-text-2">
+                <li>Mã đặt phòng, ngày nhận và trả phòng, phòng <%= booking.room.name %></li>
+                <li>Giờ nhận, trả phòng, quy định và đường đến</li>
+                <li>Sau khi nhập 4 số cuối điện thoại: tiền còn phải thu, và từ ngày nhận phòng wifi, mã cửa</li>
+              </ul>
+            </div>
+            <p class="text-[13px] text-pms-text-2">Ai có link đều xem được giờ và đường đến, nên chỉ gửi cho khách của đặt phòng này. Trang đóng <%= Booking::PORTAL_DAYS %> ngày sau ngày trả phòng.</p>
+            <%= button_to "Tạo link mới, link cũ ngừng hoạt động", pms_stay_new_link_path(booking), class: "pms-btn w-full text-pms-danger border-pms-border",
+                  form: { data: { turbo_confirm: "Tạo link mới? Link cũ sẽ không mở được nữa." } } %>
+            <button type="button" class="pms-btn pms-btn-ghost w-full" popovertarget="gui-link" popovertargetaction="hide">Đóng</button>
+          </div>
+        </div>
+      <% end %>
     <% end %>
   <% else %>
     <p class="text-[13px] font-semibold">Cần số điện thoại của khách để gửi link.</p>
