@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   create_table "announcements", force: :cascade do |t|
     t.string "kind", default: "feature", null: false
     t.string "title", null: false
@@ -111,6 +111,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_100000) do
     t.boolean "long_stay", default: false, null: false
     t.boolean "online", default: false, null: false
     t.datetime "hold_expires_at"
+    t.integer "portal_version", default: 0, null: false
     t.index ["calendar_feed_id", "uid"], name: "index_bookings_on_calendar_feed_id_and_uid", unique: true
     t.index ["group_id"], name: "index_bookings_on_group_id"
     t.index ["hold_expires_at"], name: "index_bookings_on_hold_expires_at"
@@ -293,6 +294,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_100000) do
     t.boolean "transfer_partner", default: false, null: false
     t.integer "transfer_price", default: 200000, null: false
     t.string "driver_phone"
+    t.text "arrival_note"
     t.index ["slug"], name: "index_places_on_slug", unique: true
     t.check_constraint "cancel_policy IN ('flex', 'mid', 'strict')", name: "places_cancel_policy"
     t.check_constraint "site_mode IN ('approve', 'auto')", name: "places_site_mode"

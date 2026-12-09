@@ -8,9 +8,11 @@ common: &default_settings
   app_name: hueni-api
   log_level: info
 
-  # Privacy: no request parameters as attributes, SQL obfuscated, no JS injected into HTML.
+  # Privacy: no request parameters as attributes, SQL obfuscated, no JS injected into HTML. No request.uri: paths carry
+  # the guest's link token (#325); transactions are still named by controller action.
   attributes:
     include: []
+    exclude: [ request.uri ]
   transaction_tracer:
     record_sql: obfuscated
   slow_sql:

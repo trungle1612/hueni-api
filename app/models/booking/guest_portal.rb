@@ -1,0 +1,63 @@
+# Trang đặt phòng của khách (#325): the guest's private link to one direct booking, and what follows the stay.
+module Booking::GuestPortal
+  extend ActiveSupport::Concern
+
+  # Days after end_date the link still shows the stay.
+  PORTAL_DAYS = 14
+  # How far back "Có thay đổi" looks.
+  PORTAL_CHANGES_FOR = 48.hours
+  # Used while the homestay has no Giờ trả phòng.
+  PORTAL_CHECK_OUT = "12:00"
+
+  included do
+    # No expiry, so a date change never kills the link: phase closes it. Tạo link mới bumps portal_version.
+    generates_token_for(:guest_portal) { portal_version }
+  end
+
+  class_methods do
+    # A portal token, or an older hueni.me one (booking or request signed_id): those reach a booking only until its
+    # first Tạo link mới. Returns [ booking or unaccepted request, came by an older token ], [ nil, false ] if neither.
+    def find_by_portal_token(token)
+      booking = find_by_token_for(:guest_portal, token)
+      return [ booking, false ] if booking
+      made = find_signed(token, purpose: :booking_site) || BookingRequest.find_signed(token, purpose: :booking_site)
+      made = made.booking if made.is_a?(BookingRequest) && made.accepted?
+      return [ nil, false ] if made.is_a?(Booking) && made.portal_version.positive?
+      [ made, made.is_a?(Booking) ]
+    end
+  end
+
+  def portal_token = (generate_token_for(:guest_portal) if manual? && guest_phone)
+  def reset_portal_token! = increment!(:portal_version)
+
+  def closes_on = end_date + PORTAL_DAYS
+
+  # before | during | after | closed. A guest arriving after midnight is during: the stay lasts until check-out time.
+  def phase
+    return "closed" if Date.current >= closes_on
+    leaves_at = Time.zone.parse("#{end_date.iso8601} #{room.place.check_out_time || PORTAL_CHECK_OUT}")
+    return "after" if checked_out_at || Time.current >= leaves_at
+    checked_in_at || Date.current >= start_date ? "during" : "before"
+  end
+
+  def cancelled_at
+    versions.where("json_extract(object_changes, '$.status[1]') = 'cancelled'").reorder(:id).last&.created_at if cancelled?
+  end
+
+  # Recent room moves and date edits, oldest first. Nhận phòng sớm moves start_date at the desk: not news to the guest.
+  def portal_changes
+    recent = versions.where(event: "update", created_at: PORTAL_CHANGES_FOR.ago..).reorder(:id)
+      .reject { it.object_changes.key?("checked_in_at") }
+    rooms = Room.where(id: recent.flat_map { Array(it.object_changes["room_id"]) }).pluck(:id, :name).to_h
+    recent.flat_map do |version|
+      changed, was, at = version.object_changes, version.object, version.created_at
+      moved = changed["room_id"]&.then { |from, to| { field: "room", from: rooms[from], to: rooms[to], at: } }
+      if changed.key?("start_date") || changed.key?("end_date")
+        from = was.slice("start_date", "end_date")
+        to = from.to_h { |key, value| [ key, changed[key]&.last || value ] }
+        dated = { field: "dates", from:, to:, at: }
+      end
+      [ moved, dated ].compact
+    end
+  end
+end
