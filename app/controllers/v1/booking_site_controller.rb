@@ -50,7 +50,7 @@ class V1::BookingSiteController < V1::BaseController
     return render(json: { error: "invalid", message: "Không gửi được.", errors: {} }, status: :unprocessable_entity) if attrs[:website].present?
     made = PaperTrail.request(whodunnit: Activity::SITE) { place.book_online(**attrs.except(:website).to_h.symbolize_keys) }
     if made.persisted?
-      render json: status_json(made).merge(token: made.signed_id(purpose: :booking_site, expires_in: 90.days)), status: :created
+      render json: status_json(made, money: true).merge(token: made.signed_id(purpose: :booking_site, expires_in: 90.days)), status: :created
     else
       render json: { error: "invalid", message: made.errors.full_messages.to_sentence, errors: made.errors.to_hash(true) }, status: :unprocessable_entity
     end
@@ -81,14 +81,16 @@ class V1::BookingSiteController < V1::BaseController
   end
 
   private
-    def status_json(made)
+    # money: the request's own answer keeps its amounts (the guest just saw them). Otherwise the link alone shows money
+    # only while held (#330): once confirmed or cancelled it is the unlocked block's.
+    def status_json(made, money: false)
       return request_json(made) if made.is_a?(BookingRequest)
       booking, place = made, made.room.place
       phase = booking.phase
       return { homestay: place.name, start_date: booking.start_date, end_date: booking.end_date, phase: } if phase == "closed"
       # Accepted from a request (#282): its code, and the deposit at the % picked on accept.
       request = BookingRequest.find_by(booking_id: booking.id)
-      {
+      json = {
         code: booking.code, status: booking.cancelled? ? "cancelled" : booking.held? ? "held" : "confirmed",
         hold_expires_at: booking.hold_expires_at, homestay: place.name,
         start_date: booking.start_date, end_date: booking.end_date, room_type: booking.room.room_type_label, room: booking.room.name, guests: booking.guests,
@@ -102,6 +104,8 @@ class V1::BookingSiteController < V1::BaseController
         # Never the value: that is private_json's.
         door_code_available: booking.room.door_code.present?
       }.merge(request ? { request: request.code } : {})
+      return json if money || booking.held?
+      json.except(:total, :deposit, :paid).merge(transfers: json[:transfers].map { it.except(:price) })
     end
 
     def private_json(booking)

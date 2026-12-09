@@ -44,7 +44,8 @@ class V1::BookingSiteControllerTest < ActionDispatch::IntegrationTest
 
     booking.payments.create!(amount: 240_000, payment_method: "bank")
     get v1_booking_site_status_path(body["token"])
-    assert_equal [ "confirmed", 240_000, nil ], body.values_at("status", "paid", "bank")
+    assert_equal [ "confirmed", nil ], body.values_at("status", "bank")
+    assert_not body.key?("paid")
     get v1_booking_site_status_path("nope")
     assert_response :not_found
   end

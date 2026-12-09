@@ -25,6 +25,8 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
     assert_equal "no-store", response.headers["Cache-Control"]
     assert body["door_code_available"]
     assert_no_match(/8642|matkhau123/, response.body)
+    assert_empty body.keys & %w[total deposit paid]
+    assert_not body["transfers"].first.key?("price")
 
     unlock "1333"
     assert_response :success
@@ -113,6 +115,7 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
     @booking.update_columns(online: true, hold_expires_at: 1.hour.from_now)
     open_link
     assert_equal [ "held", 800_000, "0123456789" ], [ body["status"], body["total"], body.dig("bank", "account") ]
+    assert_equal 200_000, body["transfers"].first["price"]
 
     request = BookingRequest.create!(place: @place, room: @room, reply_by: 1.hour.from_now, start_date: "2026-11-01",
       end_date: "2026-11-02", guests: 2, guest_name: "Chị Hoa", guest_phone: "0905111333")

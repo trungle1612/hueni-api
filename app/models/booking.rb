@@ -318,6 +318,7 @@ class Booking < ApplicationRecord
       end
       early = early_check_in?
       self.checked_in_at = Time.current
+      self.hold_expires_at = nil # the guest is here: no longer held (#172)
       if early
         self.start_date = Date.current
         save

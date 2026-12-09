@@ -60,6 +60,12 @@ class BookingSiteTest < ActiveSupport::TestCase
     assert request.persisted?, "the room is free again"
   end
 
+  test "a check-in ends the hold at once, money paid or not" do
+    arrived = request
+    assert arrived.check_in
+    assert_not arrived.reload.held?
+  end
+
   test "opening the page needs a room shown and, with a deposit, a bank account" do
     @place.site_hidden_room_ids = @place.rooms.ids
     assert_not @place.valid?
