@@ -6,7 +6,7 @@ class V1::BaseController < ActionController::API
   before_action :allow_cors
 
   def preflight
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Booking-Unlock"
     response.headers["Access-Control-Max-Age"] = "3600"
     head :no_content

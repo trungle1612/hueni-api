@@ -18,6 +18,8 @@ module Booking::GuestPortal
     has_secure_token :portal_key, length: 24
     # Links sent before #335 (a signed id + portal_version): they still open until Tạo link mới bumps the version.
     generates_token_for(:guest_portal) { portal_version }
+    # Nơi đã lưu (#338). Tạo link mới changes the key only: the list stays.
+    has_many :saved_places, -> { order(:created_at, :id) }, class_name: "BookingPlace", dependent: :delete_all
   end
 
   class_methods do
@@ -48,6 +50,18 @@ module Booking::GuestPortal
   end
 
   def closes_on = end_date + PORTAL_DAYS
+
+  # Nơi đã lưu (#338): shown until the link closes, changed until the guest leaves. Never on a cancelled booking.
+  def portal_places_editable? = !cancelled? && phase.in?(%w[before during])
+  def portal_places_json = saved_places.map { { id: it.place_id, added_at: it.created_at } }
+
+  # :ok or :too_many. Saving a place twice keeps one.
+  def save_portal_place(place_id)
+    return :ok if saved_places.exists?(place_id:)
+    return :too_many if saved_places.count >= BookingPlace::LIMIT
+    saved_places.create_or_find_by!(place_id:)
+    :ok
+  end
 
   # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only, and only for the link of that version: a late
   # call racing Tạo link mới must not mark the new link. update_all: no paper_trail version, not in Hoạt động.
