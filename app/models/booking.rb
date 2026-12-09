@@ -1,5 +1,6 @@
 class Booking < ApplicationRecord
   include VndPrice
+  include GuestPortal
 
   belongs_to :room
   belongs_to :calendar_feed, optional: true

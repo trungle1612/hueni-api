@@ -52,24 +52,43 @@ class V1::BookingSiteController < V1::BaseController
   end
 
   # The guest's link: pending / declined / expired (a request), held (with the bank to pay) / confirmed / cancelled.
+  # Booking links (#325) add the stay's phase; an older token also gets the portal_token to keep instead.
   def status
-    made = Booking.find_signed(params[:token], purpose: :booking_site) || BookingRequest.find_signed(params[:token], purpose: :booking_site)
+    made, legacy = Booking.find_by_portal_token(params[:token])
     raise ActiveRecord::RecordNotFound unless made
-    render json: status_json(made)
+    json = status_json(made)
+    json[:portal_token] = made.portal_token if legacy && json[:phase] != "closed" && made.portal_token
+    render json:
   end
 
   private
     def status_json(made)
       return request_json(made) if made.is_a?(BookingRequest)
       booking, place = made, made.room.place
+      phase = booking.phase
+      return { homestay: place.name, start_date: booking.start_date, end_date: booking.end_date, phase: } if phase == "closed"
+      # Accepted from a request (#282): its code, and the deposit at the % picked on accept.
+      request = BookingRequest.find_by(booking_id: booking.id)
       {
         code: booking.code, status: booking.cancelled? ? "cancelled" : booking.held? ? "held" : "confirmed",
         hold_expires_at: booking.hold_expires_at, homestay: place.name,
         start_date: booking.start_date, end_date: booking.end_date, room_type: booking.room.room_type_label, room: booking.room.name, guests: booking.guests,
-        total: booking.total, deposit: booking.site_deposit, paid: booking.paid,
+        total: booking.total, deposit: request ? booking.site_deposit(request.deposit_percent) : booking.site_deposit, paid: booking.paid,
         bank: ({ name: place.bank_name, account: place.bank_account, holder: place.bank_holder, content: booking.code.delete("-") } if booking.held? && place.bank?),
-        phone: (place.phone if place.site_show_phone), transfers: transfers_json(booking.transfers)
-      }
+        phone: (place.phone if place.site_show_phone), transfers: transfers_json(booking.transfers),
+        slug: place.slug, phase:, closes_on: booking.closes_on,
+        check_in: place.check_in_time, check_out: place.check_out_time, rules: place.house_rules, arrival_note: place.arrival_note,
+        cancelled_at: booking.cancelled_at, cancel_reason: cancel_label(booking), cancel_policy: Place::CANCEL_POLICIES[place.cancel_policy].first,
+        changes: booking.portal_changes,
+        # try: rooms.door_code arrives with the unlock (#326). Never the value.
+        door_code_available: booking.room.try(:door_code).present?
+      }.merge(request ? { request: request.code } : {})
+    end
+
+    # Text typed under Khác is the homestay's own note (it may name people): the guest reads only the preset reasons.
+    def cancel_label(booking)
+      return unless booking.cancelled? && booking.cancel_reason
+      booking.cancel_reason.in?([ *Booking::CANCEL_REASONS, Booking::HOLD_EXPIRED_REASON ]) ? booking.cancel_reason : "Khác"
     end
 
     # What the guest sees of a leg: never the driver.
@@ -77,9 +96,8 @@ class V1::BookingSiteController < V1::BaseController
       transfers.order(:kind, :id).map { { kind: it.kind, date: it.date, time: it.pickup_time, flight: it.flight, price: it.price, status: it.status } }
     end
 
-    # Accepted: the booking's status (its deposit at the % picked on accept), with the request's code.
     def request_json(request)
-      return status_json(request.booking).merge(request: request.code, deposit: request.booking.site_deposit(request.deposit_percent)) if request.accepted?
+      return status_json(request.booking) if request.accepted?
       {
         code: request.code, status: request.site_status, reply_by: request.reply_by, homestay: request.place.name,
         start_date: request.start_date, end_date: request.end_date, room_type: Room::ROOM_TYPES[request.room_type || request.room&.room_type], room: request.room&.name, guests: request.guests,
