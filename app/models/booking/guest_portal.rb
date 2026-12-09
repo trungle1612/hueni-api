@@ -55,12 +55,14 @@ module Booking::GuestPortal
   def portal_places_editable? = !cancelled? && phase.in?(%w[before during])
   def portal_places_json = saved_places.map { { id: it.place_id, added_at: it.created_at } }
 
-  # :ok or :too_many. Saving a place twice keeps one.
+  # :ok or :too_many. Saving a place twice keeps one. with_lock: two saves at 49 can't both pass the limit.
   def save_portal_place(place_id)
-    return :ok if saved_places.exists?(place_id:)
-    return :too_many if saved_places.count >= BookingPlace::LIMIT
-    saved_places.create_or_find_by!(place_id:)
-    :ok
+    with_lock do
+      next :ok if saved_places.exists?(place_id:)
+      next :too_many if saved_places.count >= BookingPlace::LIMIT
+      saved_places.create!(place_id:)
+      :ok
+    end
   end
 
   # Đã gửi / Khách đã mở on Chi tiết đặt phòng (#332), the first time only, and only for the link of that version: a late

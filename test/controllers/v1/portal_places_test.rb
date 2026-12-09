@@ -112,6 +112,11 @@ class V1::PortalPlacesTest < ActionDispatch::IntegrationTest
     remove "p0"
     add "one_more"
     assert_response :success
+
+    @booking.saved_places.create!(place_id: "old.rule id")
+    remove "old.rule id"
+    assert_response :success
+    assert_not_includes ids, "old.rule id"
   end
 
   test "30 writes per 10 minutes per IP" do
@@ -122,6 +127,9 @@ class V1::PortalPlacesTest < ActionDispatch::IntegrationTest
     assert_response :success
     remove "a"
     assert_equal [ 429, "rate_limited" ], [ response.status, body["error"] ]
+    other = @room.bookings.create!(start_date: "2026-10-20", end_date: "2026-10-21", guest_name: "Anh Nam", guest_phone: "0905000999")
+    add "a", other.portal_token
+    assert_response :success
     travel 11.minutes
     add "a"
     assert_response :success

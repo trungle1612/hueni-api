@@ -10,7 +10,8 @@ class V1::BookingSiteController < V1::BaseController
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
   rate_limit to: 20, within: 10.minutes, only: :unlock, name: "unlock",
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
-  rate_limit to: 30, within: 10.minutes, only: %i[add_place remove_place], name: "places",
+  # Per list too: guests of one homestay share its Wi‑Fi IP.
+  rate_limit to: 30, within: 10.minutes, only: %i[add_place remove_place], name: "places", by: -> { [ request.remote_ip, params[:token] ] },
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
 
   # ?from=&to= (YYYY-MM-DD): rooms (#290, #302): each shown room, free on hue-ni and its stay for those nights. room_types
@@ -86,17 +87,21 @@ class V1::BookingSiteController < V1::BaseController
   end
 
   # Nơi đã lưu (#338): { place_id } adds a hue-ni place, DELETE …/places/:place_id removes it; both answer the list.
-  # The link alone is enough: place ids are not personal data.
-  def add_place = change_places { it.save_portal_place(params[:place_id]) }
+  # The link alone is enough, older links too (like unlock): place ids are not personal data.
+  def add_place
+    unless params[:place_id].is_a?(String) && params[:place_id].match?(BookingPlace::ID)
+      return render(json: { error: "invalid_place", message: "Địa điểm không hợp lệ." }, status: :unprocessable_entity)
+    end
+    change_places { it.save_portal_place(params[:place_id]) }
+  end
+
+  # Any saved id can go, even one a later rule would refuse.
   def remove_place = change_places { it.saved_places.where(place_id: params[:place_id]).delete_all }
 
   private
     def change_places
       made, = Booking.find_by_portal_token(params[:token])
       raise ActiveRecord::RecordNotFound unless made
-      unless params[:place_id].is_a?(String) && params[:place_id].match?(BookingPlace::ID)
-        return render(json: { error: "invalid_place", message: "Địa điểm không hợp lệ." }, status: :unprocessable_entity)
-      end
       unless made.is_a?(Booking) && made.portal_places_editable?
         return render(json: { error: "not_editable", message: "Không còn sửa được danh sách này." }, status: :unprocessable_entity)
       end
