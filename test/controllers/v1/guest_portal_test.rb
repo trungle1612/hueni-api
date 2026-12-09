@@ -1,9 +1,9 @@
 require "test_helper"
 
 class V1::GuestPortalTest < ActionDispatch::IntegrationTest
-  KEYS = %w[arrival_note bank cancel_policy cancel_reason cancelled_at changes check_in check_out closes_on code deposit
-    door_code_available end_date guests hold_expires_at homestay paid phase phone room room_type rules slug start_date
-    status total transfers].freeze
+  KEYS = %w[arrival_note bank cancel_policy cancel_reason cancelled_at changes check_in check_out closes_on code
+    door_code_available end_date guests hold_expires_at homestay phase phone room room_type rules slug start_date
+    status transfers].freeze
 
   setup do
     travel_to Time.zone.local(2026, 10, 1, 12)
@@ -65,7 +65,7 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
     old = [ @booking.portal_token, legacy(@booking), legacy(request) ]
     old.drop(1).each do |token|
       open_link token
-      assert_equal [ request.code, 400_000 ], body.values_at("request", "deposit")
+      assert_equal request.code, body["request"]
       open_link body["portal_token"]
       assert_response :success
       assert_not body.key?("portal_token")
@@ -93,6 +93,7 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
     @booking.update_with_status(status: "cancelled", cancel_reason: "other", cancel_reason_other: "chị Hoa nợ tiền")
     open_link token
     assert_equal [ "cancelled", "Khác", [] ], body.values_at("status", "cancel_reason", "changes")
+    assert_not body.key?("total")
     assert body["cancelled_at"]
     assert_no_match "nợ tiền", response.body
   end
