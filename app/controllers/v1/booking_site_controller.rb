@@ -2,6 +2,8 @@
 # the guest's status link. Never another guest's data; the request answers with the booking code, amounts and bank only.
 # Approve mode (#282): the request is a BookingRequest (pending until the homestay answers); its link follows it to the booking.
 class V1::BookingSiteController < V1::BaseController
+  # The guest's page can carry the Wi‑Fi password and mã cửa (#326): no cache keeps it.
+  before_action :no_store, only: %i[status unlock]
   rate_limit to: 60, within: 1.minute, only: %i[show status]
   # name: keeps each limit's own counter; unnamed ones in a controller share it.
   rate_limit to: 5, within: 10.minutes, only: :create, name: "book",
@@ -61,12 +63,7 @@ class V1::BookingSiteController < V1::BaseController
     raise ActiveRecord::RecordNotFound unless made
     json = status_json(made)
     json[:portal_token] = made.portal_token if legacy && json[:phase] != "closed" && made.portal_token
-    # Money is behind the 4 digits (#326), except while held: the guest must pay to keep the room.
-    if json[:status].in?(%w[confirmed cancelled])
-      json = json.except(:total, :deposit, :paid).merge(transfers: json[:transfers].map { it.except(:price) })
-    end
-    booking = made.is_a?(BookingRequest) ? made.booking : made
-    json[:private] = private_json(booking) if booking && json[:phase] != "closed" && booking.portal_unlocked?(request.headers["X-Booking-Unlock"])
+    json[:private] = private_json(made) if made.is_a?(Booking) && json[:phase] != "closed" && made.portal_unlocked?(request.headers["X-Booking-Unlock"])
     render json:
   end
 
@@ -74,6 +71,8 @@ class V1::BookingSiteController < V1::BaseController
   def unlock
     made, = Booking.find_by_portal_token(params[:token])
     raise ActiveRecord::RecordNotFound unless made.is_a?(Booking) && made.guest_phone && made.phase != "closed"
+    # Not counted as a try: junk must not lock the real guest out.
+    return render(json: { error: "invalid", message: "Nhập 4 số cuối điện thoại." }, status: :unprocessable_entity) unless params[:last4].to_s.match?(/\A\d{4}\z/)
     case made.try_portal_pin(params[:last4])
     when :ok then render json: { unlock: made.portal_unlock, expires_at: made.closes_on.in_time_zone, private: private_json(made) }
     when :wrong then render json: { error: "wrong_pin", left: made.portal_tries_left }, status: :unprocessable_entity

@@ -1,9 +1,9 @@
 require "test_helper"
 
 class V1::GuestPortalTest < ActionDispatch::IntegrationTest
-  KEYS = %w[arrival_note bank cancel_policy cancel_reason cancelled_at changes check_in check_out closes_on code
-    door_code_available end_date guests hold_expires_at homestay phase phone room room_type rules slug start_date
-    status transfers].freeze
+  KEYS = %w[arrival_note bank cancel_policy cancel_reason cancelled_at changes check_in check_out closes_on code deposit
+    door_code_available end_date guests hold_expires_at homestay paid phase phone room room_type rules slug start_date
+    status total transfers].freeze
 
   setup do
     travel_to Time.zone.local(2026, 10, 1, 12)
@@ -65,7 +65,7 @@ class V1::GuestPortalTest < ActionDispatch::IntegrationTest
     old = [ @booking.portal_token, legacy(@booking), legacy(request) ]
     old.drop(1).each do |token|
       open_link token
-      assert_equal request.code, body["request"]
+      assert_equal [ request.code, 400_000 ], body.values_at("request", "deposit")
       open_link body["portal_token"]
       assert_response :success
       assert_not body.key?("portal_token")

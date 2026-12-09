@@ -19,15 +19,16 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
   def open_link(value = nil) = get(v1_booking_site_status_path(@token), headers: { "X-Booking-Unlock" => value }.compact)
   def at(day, hour, min = 0) = travel_to(Time.zone.local(2026, 10, day, hour, min))
 
-  test "right digits give the private block and keep the device unlocked; the link alone shows no money" do
+  test "right digits give the private block and keep the device unlocked; the link alone shows no secrets" do
     open_link
-    assert_equal [], body.keys & %w[total deposit paid private]
-    assert_not body["transfers"].first.key?("price")
+    assert_not body.key?("private")
+    assert_equal "no-store", response.headers["Cache-Control"]
     assert body["door_code_available"]
     assert_no_match(/8642|matkhau123/, response.body)
 
     unlock "1333"
     assert_response :success
+    assert_equal "no-store", response.headers["Cache-Control"]
     assert_equal Time.zone.local(2026, 10, 26), Time.zone.parse(body["expires_at"])
     block = body["private"]
     assert_equal [ "Chị Hoa", 800_000, 0, 800_000, "VCB", @booking.code.delete("-") ],
@@ -43,6 +44,11 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
     @booking.payments.create!(amount: 800_000, payment_method: "cash", kind: "payment")
     open_link value
     assert_equal [ 0, nil ], body["private"].values_at("due", "bank")
+
+    @booking.update!(guest_phone: "0905222333")
+    open_link value
+    assert_not body.key?("private")
+    @booking.update!(guest_phone: "0905111333")
 
     @booking.reset_portal_token!
     @token = @booking.portal_token
@@ -68,7 +74,6 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
     @booking.update_with_status(status: "cancelled", cancel_reason: "Khách huỷ")
     assert_equal({}, secrets.())
     assert_equal [ nil, nil ], body["private"].values_at("due", "bank")
-    assert_not body.key?("total")
     at 26, 0
     open_link value
     assert_not body.key?("private")
@@ -76,27 +81,35 @@ class V1::GuestUnlockTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "5 wrong tries lock the booking for 15 minutes" do
-    [ "0000", "333", "", "1111" ].each_with_index do |last4, i|
-      unlock last4
+  test "5 wrong tries lock the booking for 15 minutes, then twice as long each time" do
+    [ "", "333", "13330", "abcd" ].each do |junk|
+      unlock junk
       assert_response :unprocessable_entity
-      assert_equal [ "wrong_pin", 4 - i ], body.values_at("error", "left")
+      assert_equal "invalid", body["error"]
     end
-    unlock "2222"
-    assert_equal 0, body["left"]
+    wrong = -> { unlock("0000"); body["left"] }
+    assert_equal [ 4, 3, 2, 1, 0 ], Array.new(5) { wrong.() }
     unlock "1333"
     assert_response :too_many_requests
     assert_equal [ "locked", 15.minutes.from_now.as_json ], body.values_at("error", "until")
+
     travel 16.minutes
-    unlock "0000"
-    assert_equal 4, body["left"]
+    assert_equal [ 4, 3, 2, 1, 0 ], Array.new(5) { wrong.() }
+    unlock "1333"
+    assert_equal 30.minutes.from_now.as_json, body["until"]
+
+    travel 31.minutes
     unlock "1333"
     assert_response :success
-    unlock "0000"
-    assert_equal 4, body["left"]
+    assert_equal 4, wrong.()
   end
 
-  test "a held booking keeps its money; a pending request cannot be unlocked" do
+  test "blank Wi‑Fi and mã cửa count as unset" do
+    @room.update!(wifi_name: " ", wifi_password: "", door_code: "  ")
+    assert_equal [ nil, nil, nil ], [ @room.wifi_name, @room.wifi_password, @room.door_code ]
+  end
+
+  test "a held booking shows its bank; a pending request cannot be unlocked" do
     @booking.update_columns(online: true, hold_expires_at: 1.hour.from_now)
     open_link
     assert_equal [ "held", 800_000, "0123456789" ], [ body["status"], body["total"], body.dig("bank", "account") ]
