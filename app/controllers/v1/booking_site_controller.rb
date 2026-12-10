@@ -10,6 +10,9 @@ class V1::BookingSiteController < V1::BaseController
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
   rate_limit to: 20, within: 10.minutes, only: :unlock, name: "unlock",
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
+  # Per list too: guests of one homestay share its Wi‑Fi IP.
+  rate_limit to: 30, within: 10.minutes, only: %i[add_place remove_place], name: "places", by: -> { [ request.remote_ip, params[:token] ] },
+    with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
 
   # ?from=&to= (YYYY-MM-DD): rooms (#290, #302): each shown room, free on hue-ni and its stay for those nights. room_types
   # (older hue-ni): rooms left and the cheapest stay per type, only from typed rooms.
@@ -83,7 +86,31 @@ class V1::BookingSiteController < V1::BaseController
     end
   end
 
+  # Nơi đã lưu (#338): { place_id } adds a hue-ni place, DELETE …/places/:place_id removes it; both answer the list.
+  # The link alone is enough, older links too (like unlock): place ids are not personal data.
+  def add_place
+    unless params[:place_id].is_a?(String) && params[:place_id].match?(BookingPlace::ID)
+      return render(json: { error: "invalid_place", message: "Địa điểm không hợp lệ." }, status: :unprocessable_entity)
+    end
+    change_places { it.save_portal_place(params[:place_id]) }
+  end
+
+  # Any saved id can go, even one a later rule would refuse.
+  def remove_place = change_places { it.saved_places.where(place_id: params[:place_id]).delete_all }
+
   private
+    def change_places
+      made, = Booking.find_by_portal_token(params[:token])
+      raise ActiveRecord::RecordNotFound unless made
+      unless made.is_a?(Booking) && made.portal_places_editable?
+        return render(json: { error: "not_editable", message: "Không còn sửa được danh sách này." }, status: :unprocessable_entity)
+      end
+      if yield(made) == :too_many
+        return render(json: { error: "too_many", message: "Lưu tối đa #{BookingPlace::LIMIT} địa điểm." }, status: :unprocessable_entity)
+      end
+      render json: { places: made.portal_places_json }
+    end
+
     # money: the request's own answer keeps its amounts (the guest just saw them). Otherwise the link alone shows money
     # only while held (#330): once confirmed or cancelled it is the unlocked block's.
     def status_json(made, money: false)
@@ -106,7 +133,7 @@ class V1::BookingSiteController < V1::BaseController
         changes: booking.portal_changes,
         # Never the value: that is private_json's.
         door_code_available: booking.room.door_code.present?
-      }.merge(request ? { request: request.code } : {})
+      }.merge(request ? { request: request.code } : {}, booking.cancelled? ? {} : { places: booking.portal_places_json })
       return json if money || booking.held?
       json.except(:total, :deposit, :paid).merge(transfers: json[:transfers].map { it.except(:price) })
     end

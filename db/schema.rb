@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   create_table "announcements", force: :cascade do |t|
     t.string "kind", default: "feature", null: false
     t.string "title", null: false
@@ -52,6 +52,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.index ["booking_id"], name: "index_booking_charges_on_booking_id"
     t.index ["user_id"], name: "index_booking_charges_on_user_id"
     t.check_constraint "unit_price >= 0 AND quantity > 0", name: "booking_charges_amounts"
+  end
+
+  create_table "booking_places", force: :cascade do |t|
+    t.integer "booking_id", null: false
+    t.string "place_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["booking_id", "place_id"], name: "index_booking_places_on_booking_id_and_place_id", unique: true
   end
 
   create_table "booking_requests", force: :cascade do |t|
@@ -531,6 +538,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   add_foreign_key "api_tokens", "users"
   add_foreign_key "booking_charges", "bookings"
   add_foreign_key "booking_charges", "users"
+  add_foreign_key "booking_places", "bookings", on_delete: :cascade
   add_foreign_key "booking_requests", "bookings"
   add_foreign_key "booking_requests", "places"
   add_foreign_key "booking_requests", "rooms", on_delete: :nullify

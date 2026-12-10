@@ -2,8 +2,8 @@ require "test_helper"
 
 class V1::GuestPortalTest < ActionDispatch::IntegrationTest
   KEYS = %w[arrival_note bank cancel_policy cancel_reason cancelled_at changes check_in check_out closes_on code
-    door_code_available end_date guests hold_expires_at homestay phase phone room room_type rules slug start_date
-    status transfers].freeze
+    door_code_available end_date guests hold_expires_at homestay phase phone places room room_type rules slug
+    start_date status transfers].freeze
 
   setup do
     travel_to Time.zone.local(2026, 10, 1, 12)
