@@ -10,8 +10,8 @@ class V1::BookingSiteController < V1::BaseController
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
   rate_limit to: 20, within: 10.minutes, only: :unlock, name: "unlock",
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
-  # Per list too: guests of one homestay share its Wi‑Fi IP.
-  rate_limit to: 30, within: 10.minutes, only: %i[add_place remove_place], name: "places", by: -> { [ request.remote_ip, params[:token] ] },
+  # Per link, not IP (#340): 4G and homestay Wi‑Fi share IPs. Room for hue-ni re-sending a full list (50) on open.
+  rate_limit to: 150, within: 10.minutes, only: %i[add_place remove_place], name: "places", by: -> { params[:token] },
     with: -> { render json: { error: "rate_limited", message: "Thử lại sau ít phút." }, status: :too_many_requests }
 
   # ?from=&to= (YYYY-MM-DD): rooms (#290, #302): each shown room, free on hue-ni and its stay for those nights. room_types

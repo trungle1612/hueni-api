@@ -11,8 +11,8 @@ class V1::PortalPlacesTest < ActionDispatch::IntegrationTest
   end
 
   def body = response.parsed_body
-  def add(id, token = @token) = post(v1_booking_site_places_path(token), params: { place_id: id }, as: :json)
-  def remove(id, token = @token) = delete(v1_booking_site_place_path(token, id))
+  def add(id, token = @token, headers: {}) = post(v1_booking_site_places_path(token), params: { place_id: id }, headers:, as: :json)
+  def remove(id, token = @token, headers: {}) = delete(v1_booking_site_place_path(token, id), headers:)
   def ids = body["places"]&.pluck("id")
   def at(day, hour) = travel_to(Time.zone.local(2026, 10, day, hour))
 
@@ -119,13 +119,14 @@ class V1::PortalPlacesTest < ActionDispatch::IntegrationTest
     assert_not_includes ids, "old.rule id"
   end
 
-  test "30 writes per 10 minutes per IP" do
+  test "150 writes per 10 minutes per link, whatever the IP" do
     store = V1::BookingSiteController.cache_store
     memory = ActiveSupport::Cache::MemoryStore.new
     store.define_singleton_method(:increment) { |*args, **opts| memory.increment(*args, **opts) }
-    30.times { add "a" }
+    149.times { add "a" }
+    remove "a", headers: { "REMOTE_ADDR" => "10.0.0.2" }
     assert_response :success
-    remove "a"
+    add "a", headers: { "REMOTE_ADDR" => "10.0.0.3" }
     assert_equal [ 429, "rate_limited" ], [ response.status, body["error"] ]
     other = @room.bookings.create!(start_date: "2026-10-20", end_date: "2026-10-21", guest_name: "Anh Nam", guest_phone: "0905000999")
     add "a", other.portal_token
