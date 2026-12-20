@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   create_table "announcements", force: :cascade do |t|
     t.string "kind", default: "feature", null: false
     t.string "title", null: false
@@ -502,6 +502,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.check_constraint "status IN ('pending', 'done', 'cancelled')", name: "transfers_status"
   end
 
+  create_table "traveler_tokens", force: :cascade do |t|
+    t.integer "traveler_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_traveler_tokens_on_expires_at"
+    t.index ["token_digest"], name: "index_traveler_tokens_on_token_digest", unique: true
+    t.index ["traveler_id"], name: "index_traveler_tokens_on_traveler_id"
+  end
+
+  create_table "travelers", force: :cascade do |t|
+    t.string "zalo_id", null: false
+    t.string "name"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["zalo_id"], name: "index_travelers_on_zalo_id", unique: true
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "phone_number"
     t.string "password_digest", null: false
@@ -582,4 +603,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   add_foreign_key "transfers", "booking_requests", on_delete: :cascade
   add_foreign_key "transfers", "bookings", on_delete: :nullify
   add_foreign_key "transfers", "places"
+  add_foreign_key "traveler_tokens", "travelers", on_delete: :cascade
 end

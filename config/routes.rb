@@ -254,6 +254,9 @@ Rails.application.routes.draw do
     post "bookings/:token/places", to: "booking_site#add_place", as: :booking_site_places
     delete "bookings/:token/places/:place_id", to: "booking_site#remove_place", as: :booking_site_place, place_id: %r{[^/]+}
     get "places/:slug/photos", to: "photos#show", as: :place_photos
+    post "me/session", to: "me#log_in", as: :me_session
+    delete "me/session", to: "me#log_out"
+    delete "me", to: "me#destroy", as: :me
     match "*path", to: "base#preflight", via: :options
   end
 end
