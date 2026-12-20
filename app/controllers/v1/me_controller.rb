@@ -26,12 +26,13 @@ class V1::MeController < V1::BaseController
   end
 
   # PUT { data, version }: data is any JSON object (hue-ni's format, not checked), version = the one it was read at.
-  # Parsed from the raw body, not params, so it is stored exactly as sent.
+  # Parsed from the raw body, not params, so it is stored exactly as sent. The size check only limits what is stored:
+  # Puma has read the body and the log line has parsed it by now; nginx's client_max_body_size (1 MB default) caps that.
   def save_data
-    return render json: { error: "too_large", message: "Dữ liệu quá lớn." }, status: :content_too_large if request.raw_post.bytesize > Traveler::DATA_LIMIT
+    return render json: { error: "too_large", message: "Dữ liệu quá lớn." }, status: :content_too_large if (request.content_length || request.raw_post.bytesize) > Traveler::DATA_LIMIT
     body = JSON.parse(request.raw_post) rescue nil
     data, version = body.values_at("data", "version") if body.is_a?(Hash)
-    return render json: { error: "invalid", message: "Dữ liệu không hợp lệ." }, status: :unprocessable_content unless data.is_a?(Hash) && version.is_a?(Integer)
+    return render json: { error: "invalid", message: "Dữ liệu không hợp lệ." }, status: :unprocessable_content unless data.is_a?(Hash) && version.is_a?(Integer) && version.between?(0, Traveler::MAX_VERSION)
 
     traveler = @traveler_token.traveler
     if traveler.save_data(data, version)

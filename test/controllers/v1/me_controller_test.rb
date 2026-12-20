@@ -191,7 +191,8 @@ class V1::MeControllerTest < ActionDispatch::IntegrationTest
       assert_response :content_too_large
       assert_equal "too_large", response.parsed_body["error"]
 
-      [ { data: [ 1 ], version: 0 }, { data: "x", version: 0 }, { data: {}, version: "0" }, { data: {} } ].each do |body|
+      [ { data: [ 1 ], version: 0 }, { data: "x", version: 0 }, { data: {}, version: "0" }, { data: {} },
+        { data: {}, version: -1 }, { data: {}, version: 2**63 - 1 } ].each do |body|
         put v1_me_data_path, params: body, as: :json, headers: bearer(token)
         assert_response :unprocessable_content
       end

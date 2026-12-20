@@ -4,6 +4,7 @@
 # never read here; `data_version` counts writes so a device writing from an old copy is refused.
 class Traveler < ApplicationRecord
   DATA_LIMIT = 64.kilobytes
+  MAX_VERSION = 2**62 # version + 1 must fit SQLite's 8-byte integer
 
   has_many :tokens, class_name: "TravelerToken", dependent: :delete_all
 
