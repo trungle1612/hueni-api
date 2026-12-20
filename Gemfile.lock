@@ -216,7 +216,7 @@ GEM
       net-protocol
     net-ssh (7.3.10)
       logger
-    newrelic_rpm (10.9.1)
+    newrelic_rpm (10.10.0)
       logger
     nio4r (2.7.5)
     nokogiri (1.19.7-aarch64-linux-gnu)
@@ -484,7 +484,7 @@ DEPENDENCIES
   image_processing (~> 2.3)
   importmap-rails
   kamal
-  newrelic_rpm (~> 10.9)
+  newrelic_rpm (~> 10.10)
   omniauth-rails_csrf_protection (~> 2.0)
   omniauth-zalo2 (~> 0.2.0)
   paper_trail (~> 17.0)
