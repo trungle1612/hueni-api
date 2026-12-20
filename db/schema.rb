@@ -505,8 +505,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   create_table "traveler_tokens", force: :cascade do |t|
     t.integer "traveler_id", null: false
     t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_traveler_tokens_on_expires_at"
     t.index ["token_digest"], name: "index_traveler_tokens_on_token_digest", unique: true
     t.index ["traveler_id"], name: "index_traveler_tokens_on_traveler_id"
   end

@@ -127,6 +127,25 @@ class V1::MeControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "a token lasts 30 days from its last use; prune deletes expired ones" do
+    log_in_as_traveler("c1", "zalo-hoa")
+    token = response.parsed_body["token"]
+    log_in_as_traveler("c2", "zalo-hoa")
+    other = response.parsed_body["token"]
+
+    travel 29.days
+    delete v1_me_session_path, headers: bearer(other) # used on day 29: renewed, then logged out
+    assert_response :no_content
+    log_in_as_traveler("c3", "zalo-hoa")
+    fresh = TravelerToken.order(:id).last
+
+    travel 2.days # day 31: the first token was never used
+    delete v1_me_path, headers: bearer(token)
+    assert_response :unauthorized
+    assert_equal 1, TravelerToken.prune
+    assert_equal [ fresh ], TravelerToken.all
+  end
+
   test "no token or a made-up one is 401" do
     delete v1_me_path
     assert_response :unauthorized
