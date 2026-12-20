@@ -1,6 +1,7 @@
 # Zalo Mini App webhook (#225), the Webhook URL in mini.zalo.me/developers → Open APIs → Quản lý APIs.
 # No token: Zalo signs each event, x-zevent-signature = SHA-256 hex of the payload's values (keys A→Z, objects as JSON) + API Key.
-# user.revoke.consent (the user withdrew consent inside Zalo) deletes the account like Xoá tài khoản (#192).
+# user.revoke.consent (the user withdrew consent inside Zalo) deletes the account like Xoá tài khoản (#192),
+# and the hueni.me traveller account of that Zalo id with its tokens (#350; same Zalo app).
 # Other events, other apps and unknown users answer 200 and change nothing: Zalo may retry.
 class MiniApp::V1::ZaloWebhooksController < MiniApp::V1::BaseController
   skip_before_action :authenticate
@@ -15,6 +16,7 @@ class MiniApp::V1::ZaloWebhooksController < MiniApp::V1::BaseController
       zalo_id = payload["userId"].to_s
       User.find_by(zalo_id:)&.delete_account!
       RegistrationRequest.where(zalo_id:).delete_all
+      Traveler.where(zalo_id:).destroy_all
     end
     head :ok
   rescue JSON::ParserError

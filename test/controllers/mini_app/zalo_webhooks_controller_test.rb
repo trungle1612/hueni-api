@@ -42,6 +42,18 @@ class MiniApp::ZaloWebhooksControllerTest < ActionDispatch::IntegrationTest
     assert_not RegistrationRequest.exists?(zalo_id: "zalo-hoa")
   end
 
+  test "the hueni.me traveller account of that Zalo id goes too, with its tokens; the owner's own Xoá tài khoản leaves it" do
+    traveler = Traveler.create!(zalo_id: "zalo-chi-lan", name: "Lan")
+    traveler.tokens.create!
+    users(:owner).delete_account!
+    assert Traveler.exists?(traveler.id) # separate accounts (#350)
+
+    assert_difference [ "Traveler.count", "TravelerToken.count" ], -1 do
+      revoke("zalo-chi-lan")
+    end
+    assert_response :ok
+  end
+
   test "a bad or missing signature is refused and changes nothing" do
     revoke("zalo-chi-lan", key: "wrong")
     assert_response :unauthorized
