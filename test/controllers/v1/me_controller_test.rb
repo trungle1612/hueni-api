@@ -153,6 +153,95 @@ class V1::MeControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "saved data (#351): null before the first write, saved as given, version bumped; a stale version gets 409 and the current copy" do
+    log_in_as_traveler("c1", "zalo-hoa")
+    phone = response.parsed_body["token"]
+    log_in_as_traveler("c2", "zalo-hoa")
+    laptop = response.parsed_body["token"]
+
+    get v1_me_path, headers: bearer(phone)
+    assert_response :success
+    assert_equal({ "name" => "Hoa", "data" => nil, "version" => 0 }, response.parsed_body)
+    assert_equal "no-store", response.headers["Cache-Control"]
+
+    trip = { "trip" => { "days" => [ [ nil, "dai-noi" ], [] ] }, "bookings" => [ { "token" => "abc" } ], "experiences" => [] }
+    put v1_me_data_path, params: { data: trip, version: 0 }, as: :json, headers: bearer(phone)
+    assert_response :success
+    assert_equal({ "version" => 1 }, response.parsed_body)
+
+    get v1_me_path, headers: bearer(laptop)
+    assert_equal({ "name" => "Hoa", "data" => trip, "version" => 1 }, response.parsed_body)
+
+    assert_no_changes -> { Traveler.sole.data } do
+      put v1_me_data_path, params: { data: { "trip" => nil }, version: 0 }, as: :json, headers: bearer(laptop)
+    end
+    assert_response :conflict
+    assert_equal({ "error" => "stale", "data" => trip, "version" => 1 }, response.parsed_body)
+
+    put v1_me_data_path, params: { data: { "trip" => nil }, version: 1 }, as: :json, headers: bearer(laptop)
+    assert_equal({ "version" => 2 }, response.parsed_body)
+  end
+
+  test "saved data: a body over 64 KB is 413 and data must be an object with an integer version; nothing is saved" do
+    log_in_as_traveler("c1", "zalo-hoa")
+    token = response.parsed_body["token"]
+
+    assert_no_changes -> { Traveler.sole.attributes.slice("data", "data_version") } do
+      put v1_me_data_path, params: { data: { "trip" => "x" * 64.kilobytes }, version: 0 }, as: :json, headers: bearer(token)
+      assert_response :content_too_large
+      assert_equal "too_large", response.parsed_body["error"]
+
+      [ { data: [ 1 ], version: 0 }, { data: "x", version: 0 }, { data: {}, version: "0" }, { data: {} } ].each do |body|
+        put v1_me_data_path, params: body, as: :json, headers: bearer(token)
+        assert_response :unprocessable_content
+      end
+      put v1_me_data_path, params: "not json", headers: bearer(token).merge("Content-Type" => "application/json")
+      assert_response :unprocessable_content
+    end
+  end
+
+  test "saved data: no token or a revoked one is 401; writes are rate limited per traveller" do
+    get v1_me_path
+    assert_response :unauthorized
+    put v1_me_data_path, params: { data: {}, version: 0 }, as: :json
+    assert_response :unauthorized
+
+    log_in_as_traveler("c1", "zalo-hoa")
+    token = response.parsed_body["token"]
+    log_in_as_traveler("c2", "zalo-lan")
+    other = response.parsed_body["token"]
+    store, memory = V1::MeController.cache_store, ActiveSupport::Cache::MemoryStore.new # the class keeps the null store
+    store.define_singleton_method(:increment) { |*args, **opts| memory.increment(*args, **opts) }
+    120.times { |i| put v1_me_data_path, params: { data: {}, version: i }, as: :json, headers: bearer(token) }
+    assert_response :success
+    put v1_me_data_path, params: { data: {}, version: 120 }, as: :json, headers: bearer(token)
+    assert_response :too_many_requests
+    assert_equal "rate_limited", response.parsed_body["error"]
+    get v1_me_path, headers: bearer(token)
+    assert_response :success
+    put v1_me_data_path, params: { data: {}, version: 0 }, as: :json, headers: bearer(other)
+    assert_response :success
+    store.singleton_class.remove_method(:increment)
+
+    delete v1_me_session_path, headers: bearer(token)
+    get v1_me_path, headers: bearer(token)
+    assert_response :unauthorized
+  end
+
+  test "data is filtered from the logs and Rollbar; deleting the account deletes it" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ "data" => "[FILTERED]", "version" => 1, "me" => { "data" => "[FILTERED]" }, "metadata" => "m" },
+      filter.filter("data" => { "bookings" => [ "t" ] }, "version" => 1, "me" => { "data" => {} }, "metadata" => "m"))
+    assert_includes Rollbar.configuration.scrub_fields, :data
+
+    log_in_as_traveler("c1", "zalo-hoa")
+    token = response.parsed_body["token"]
+    put v1_me_data_path, params: { data: { "trip" => 1 }, version: 0 }, as: :json, headers: bearer(token)
+    delete v1_me_path, headers: bearer(token)
+    assert_response :no_content
+    assert_not Traveler.exists?
+  end
+
   test "the preflight from hueni.me allows Authorization and PUT" do
     process :options, "/v1/me/session", headers: { "Origin" => "https://hueni.me", "Access-Control-Request-Headers" => "authorization" }
     assert_response :no_content

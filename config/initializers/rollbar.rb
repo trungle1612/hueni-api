@@ -7,7 +7,7 @@ Rollbar.configure do |config|
 
   # Rollbar skips Regexps (and escapes the ones it reads from Rails), so /\Aq\z/ goes in as :q.
   # Its param match is partial: :q also hides other keys with a "q" (quantity, X-Request-Id).
-  config.scrub_fields |= Rails.application.config.filter_parameters.grep_v(Regexp) + [ :q, :code ]
+  config.scrub_fields |= Rails.application.config.filter_parameters.grep_v(Regexp) + [ :q, :code, :data ]
 
   config.scrub_headers |= [ "X-Booking-Unlock" ] # keeps a guest's page unlocked (#326)
 

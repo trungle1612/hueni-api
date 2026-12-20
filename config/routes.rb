@@ -256,7 +256,9 @@ Rails.application.routes.draw do
     get "places/:slug/photos", to: "photos#show", as: :place_photos
     post "me/session", to: "me#log_in", as: :me_session
     delete "me/session", to: "me#log_out"
-    delete "me", to: "me#destroy", as: :me
+    get "me", to: "me#show", as: :me
+    delete "me", to: "me#destroy"
+    put "me/data", to: "me#save_data", as: :me_data
     match "*path", to: "base#preflight", via: :options
   end
 end
