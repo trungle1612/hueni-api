@@ -6,5 +6,6 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc, :url,
   :last4, :door_code, # guest portal (#326)
+  :code_verifier, /\Acode\z/, # traveller Zalo login (#350); a regex: :code alone would hide every key containing "code"
   /\Aq\z/ # Tìm đặt phòng (#143): guest names and phones. A regex: :q alone would hide every key containing "q"
 ]
