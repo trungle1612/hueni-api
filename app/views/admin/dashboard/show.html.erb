@@ -8,6 +8,13 @@
   <% end %>
 <% end %>
 
+<%= link_to admin_travelers_path, id: "travelers", class: "card bg-base-100 shadow-sm mb-4" do %>
+  <div class="card-body p-4 flex-row items-center gap-3">
+    <%= render "shared/icon", name: "map-pin" %>
+    <span class="text-sm"><span class="font-semibold">Khách hueni.me <%= @travelers %></span> · <%= @active_travelers %> hoạt động 7 ngày</span>
+  </div>
+<% end %>
+
 <section>
   <h2 class="font-semibold">Homestay</h2>
   <p class="text-xs opacity-60 mb-2">Dữ liệu homestay chỉ thành viên xem được, trong ứng dụng. Muốn giúp chủ nhà: thêm mình làm thành viên ở <%= link_to "Người dùng", admin_users_path, class: "link" %>.</p>

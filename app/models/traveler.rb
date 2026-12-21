@@ -8,6 +8,8 @@ class Traveler < ApplicationRecord
 
   has_many :tokens, class_name: "TravelerToken", dependent: :delete_all
 
+  scope :active_since, ->(time) { where(last_seen_at: time..) }
+
   # The traveller for this Zalo profile ({ id:, name: } from ZaloIdentity.me), created on first login, name refreshed.
   def self.log_in(zalo)
     traveler = create_or_find_by!(zalo_id: zalo[:id])

@@ -35,13 +35,23 @@ class Admin::DashboardControllerTest < ActionDispatch::IntegrationTest
     log_in users(:admin)
     get admin_root_path
     assert_select "h1", "Tổng quan"
-    assert_select "aside a", 5
+    assert_select "aside a", 6
     { "/admin" => "Tổng quan", "/admin/users" => "Người dùng", "/admin/dong-bo" => "Đồng bộ", "/admin/ma-moi" => "Mã mời",
-      "/admin/thong-bao" => "Thông báo" }.each { |href, label| assert_select "aside a[href=?]", href, text: /#{label}/ }
-    assert_select ".dock a", 5
+      "/admin/thong-bao" => "Thông báo", "/admin/khach" => "Khách hueni.me" }.each { |href, label| assert_select "aside a[href=?]", href, text: /#{label}/ }
+    assert_select ".dock a", 6
+    assert_select ".dock a[href=?] .dock-label", "/admin/khach", "Khách"
     assert_select ".avatar", text: "Á"
     assert_select "aside", text: /ánh.*Quản trị viên/m
     assert_select "aside button", text: "Đăng xuất"
+  end
+
+  test "Tổng quan counts hueni.me travellers and links to Khách hueni.me" do
+    travel_to Time.zone.local(2026, 10, 1, 12)
+    Traveler.create!(zalo_id: "z-1", name: "Lan", last_seen_at: 2.days.ago)
+    Traveler.create!(zalo_id: "z-2", name: "Minh", last_seen_at: 20.days.ago)
+    log_in users(:admin)
+    get admin_root_path
+    assert_select "a#travelers[href=?]", admin_travelers_path, text: /Khách hueni.me 2\s*· 1 hoạt động 7 ngày/
   end
 
   test "every homestay's members and failing feeds, no guest data; a member's homestay opens in the PWA" do

@@ -6,12 +6,13 @@ class Admin::AdminScopeTest < ActionDispatch::IntegrationTest
 
   test "owners and staff are sent to the PWA from every /admin page, writes included" do
     registration = RegistrationRequest.create!(zalo_id: "zalo-lan", name: "Lan", phone_number: "0905999888", place_name: "Hieu Hil")
+    traveler = Traveler.create!(zalo_id: "z-khach", name: "Khách")
     staff = User.create!(name: "Bé Na", phone_number: "0987654321", password: "password123")
     places(:tomo).place_memberships.create!(user: staff, role: "staff")
     [ users(:owner), staff ].each do |user|
       sign_in_as user
       [ admin_root_path, admin_users_path, new_admin_user_path, edit_admin_user_path(user), admin_sync_runs_path, admin_invites_path,
-        admin_announcements_path, admin_registration_request_path(registration) ].each do |path|
+        admin_announcements_path, admin_registration_request_path(registration), admin_travelers_path ].each do |path|
         get path
         assert_redirected_to pms_today_path, path
       end
@@ -21,7 +22,10 @@ class Admin::AdminScopeTest < ActionDispatch::IntegrationTest
       assert_redirected_to pms_today_path
       patch approve_admin_registration_request_path(registration)
       assert_redirected_to pms_today_path
+      delete admin_traveler_path(traveler)
+      assert_redirected_to pms_today_path
     end
+    assert Traveler.exists?(traveler.id)
     assert_nil User.find_by(phone_number: "0911222333")
     assert_empty Invite.all
     assert registration.reload.pending?

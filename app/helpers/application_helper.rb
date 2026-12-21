@@ -8,7 +8,8 @@ module ApplicationHelper
         active: controller_name.in?(%w[users registration_requests]) },
       { label: "Đồng bộ", icon: "activity", path: admin_sync_runs_path, active: controller_name == "sync_runs" },
       { label: "Mã mời", icon: "key", path: admin_invites_path, active: controller_name == "invites" },
-      { label: "Thông báo", icon: "bell", path: admin_announcements_path, active: controller_name == "announcements" }
+      { label: "Thông báo", icon: "bell", path: admin_announcements_path, active: controller_name == "announcements" },
+      { label: "Khách hueni.me", short: "Khách", icon: "map-pin", path: admin_travelers_path, active: controller_name == "travelers" }
     ]
   end
 
