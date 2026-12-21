@@ -125,6 +125,7 @@ Rails.application.routes.draw do
     resources :sync_runs, only: :index, path: "dong-bo"
     resources :invites, only: %i[index create destroy], path: "ma-moi"
     resources :announcements, only: %i[index create edit update destroy], path: "thong-bao"
+    resources :travelers, only: %i[index destroy], path: "khach"
     resources :users, only: %i[index new create edit update] do
       post :reset_password, on: :member
     end
